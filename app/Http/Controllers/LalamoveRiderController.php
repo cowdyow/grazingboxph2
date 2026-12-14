@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\OrderItemResource;
 use App\Http\Services\DailyOrderService;
+use App\Models\DailyProductionStock;
 use App\Models\LalamoveRider;
 use App\Models\OrderItem;
 use App\Models\Transaction;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class LalamoveRiderController extends Controller
 {
@@ -35,7 +37,11 @@ class LalamoveRiderController extends Controller
             ->orderBy('delivery_date')
             ->get();
 
-        $productCounts = $orders->groupBy('product_id')->map(function ($items, $productId) {
+        $stocks = DailyProductionStock::whereDate('production_date', $filterDate->toDateString())
+            ->get()
+            ->keyBy('product_id');
+
+        $productCounts = $orders->groupBy('product_id')->map(function ($items, $productId) use ($stocks) {
             $productName = $items->first()->product->name ?? 'Unknown';
             $totalQuantity = $items->sum('quantity');
             $completedQuantity = $items->where('status', 'completed')->sum('quantity');
@@ -45,13 +51,14 @@ class LalamoveRiderController extends Controller
                 'product_name' => $productName,
                 'total_quantity' => $totalQuantity,
                 'completed_quantity' => $completedQuantity,
+                'ready_quantity' => $stocks[$productId]->ready_quantity ?? 0,
             ];
         })->values();
 
         return inertia('lalamove/index', [
             'orders' => OrderItemResource::collection($orders),
             'productCounts' => $productCounts,
-            'date' => $filterDate,
+            'date' => $filterDate->toDateString(),
             'dailySales' => $dailySales,
         ]);
     }
@@ -143,34 +150,36 @@ class LalamoveRiderController extends Controller
 
     public function updateStatus(Request $request, OrderItem $orderItem)
     {
-        // Update the order item status
-        $orderItem->update([
-            'status' => $request->status,
-        ]);
-
-        if ($request->status == 'completed') {
+        DB::transaction(function () use ($request, $orderItem) {
+            // Update the order item status
             $orderItem->update([
-                'picked_up_date' => now(),
+                'status' => $request->status,
             ]);
-        }
 
-        // Get the transaction
-        $transaction = $orderItem->transaction;
+            if ($request->status == 'completed') {
+                $orderItem->update([
+                    'picked_up_at' => now(),
+                ]);
+            }
 
-        // Get all order items of this transaction
-        $orderItems = $transaction->orderItems;
+            // Get the transaction
+            $transaction = $orderItem->transaction;
 
-        // Check their statuses
-        if ($orderItems->every(fn($item) => $item->status === 'completed')) {
-            // All completed -> set transaction to Complete
-            $transaction->update(['status' => 'Complete']);
-        } elseif ($orderItems->contains(fn($item) => $item->status === 'completed' || $item->status === 'in-progress')) {
-            // Any completed or in-progress -> set transaction to In-Progress
-            $transaction->update(['status' => 'In-Progress']);
-        } else {
-            // None started -> keep Pending
-            $transaction->update(['status' => 'Pending']);
-        }
+            // Get all order items of this transaction
+            $orderItems = $transaction->orderItems;
+
+            // Check their statuses
+            if ($orderItems->every(fn($item) => $item->status === 'completed')) {
+                // All completed -> set transaction to Complete
+                $transaction->update(['status' => 'Complete']);
+            } elseif ($orderItems->contains(fn($item) => $item->status === 'completed' || $item->status === 'in-progress')) {
+                // Any completed or in-progress -> set transaction to In-Progress
+                $transaction->update(['status' => 'In-Progress']);
+            } else {
+                // None started -> keep Pending
+                $transaction->update(['status' => 'Pending']);
+            }
+        });
 
         return redirect()
             ->back()

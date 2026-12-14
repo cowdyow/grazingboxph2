@@ -5,13 +5,20 @@ namespace App\Http\Controllers;
 use App\Http\Services\ChatService;
 use App\Models\Conversation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class ChatController extends Controller
 {
     public function index()
     {
+        $user = Auth::user();
+
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
         $conversations = Conversation::query()
-            ->where('user_id', auth()->id)
+            ->where('user_id', $user->id)
             ->latest('updated_at')
             ->get();
 

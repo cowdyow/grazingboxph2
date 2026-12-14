@@ -22,7 +22,7 @@ class StoreTransactionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /*  'customer_id' => 'required', */
+            'username' => 'required|string|max:255',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
@@ -35,6 +35,7 @@ class StoreTransactionRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'username.required' => 'The customer username field is required.',
             'customer_id.required' => 'The customer field is required.',
             'items.*.delivery_date.required' => 'The delivery date field is required.',
             'items.*.delivery_address.required' => 'The delivery address field is required.',

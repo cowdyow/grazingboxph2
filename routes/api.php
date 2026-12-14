@@ -29,7 +29,9 @@ Route::name('api.')->group(function () {
     */
 
     // Get all conversations
-Route::get('/conversations', [ChatController::class,'index',])->name('conversations.index');
+    Route::get('/conversations', [ChatController::class, 'index'])
+        ->middleware('web')
+        ->name('conversations.index');
     // Create a new conversation
     Route::post('/conversations', [
         ChatController::class,
@@ -40,7 +42,7 @@ Route::get('/conversations', [ChatController::class,'index',])->name('conversati
     Route::get('/conversations/{conversation}', [
         ChatController::class,
         'show',
-    ])->name('conversations.show');
+    ])->middleware('web')->name('conversations.show');
 
     // Send a message to a conversation
     Route::post('/conversations/{conversation}/messages', [

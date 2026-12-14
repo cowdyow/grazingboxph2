@@ -7,6 +7,7 @@ use App\Http\Controllers\LalamoveRiderController;
 use App\Http\Controllers\NewTransactionController;
 use App\Http\Controllers\OrderItemController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductionStockController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\TransactionController;
 use Illuminate\Support\Facades\Route;
@@ -35,6 +36,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('transaction.orders.store');
 
     Route::put('/lalamove/{orderItem}/status', [LalamoveRiderController::class, 'updateStatus'])->name('lalamove.updateStatus');
+
+    Route::post('/production-stock', ProductionStockController::class)->name('production-stock.store');
    
     
 });

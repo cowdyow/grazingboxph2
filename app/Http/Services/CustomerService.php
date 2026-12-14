@@ -11,15 +11,16 @@ class CustomerService
 {
     public function getOrCreate($request)
     {
-        $customer = Customer::where('username', $request->username)->first();
+        $username = $request->username ?: ($request->name ?: 'customer-' . now()->timestamp);
+        $customer = Customer::where('username', $username)->first();
 
         if ($customer == null) {
             $customer = Customer::create([
-                'name' => $request->name ?? $request->username,
-                'username' => $request->username,
-                'address' => $request->address,
-                'phone' => $request->phone,
-                'source' => $request->source
+                'name' => $request->name ?? $username,
+                'username' => $username,
+                'address' => $request->address ?? '',
+                'phone' => $request->phone ?? '',
+                'source' => $request->source ?? 'Other',
             ]);
         }
 

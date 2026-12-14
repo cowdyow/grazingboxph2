@@ -3,7 +3,7 @@ import AppLayout from "@/layouts/app-layout";
 import { dashboard } from "@/routes";
 import { BreadcrumbItem } from "@/types";
 import { Head, Link, router, usePage } from "@inertiajs/react";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
     Table,
     TableBody,
@@ -23,19 +23,21 @@ import { OrderItemTypes } from "@/types/order_items";
 import transactions from "@/routes/transactions";
 import CustomerDetail from "./components/customer-detail";
 import { BookingTypeBadge } from "@/components/custom/booking-type-badge";
-import { PhilippinePeso } from "lucide-react";
+import { Minus, PhilippinePeso, Plus } from "lucide-react";
+
+type ProductCount = {
+    product_id: number;
+    product_name: string;
+    total_quantity: number;
+    completed_quantity: number;
+    ready_quantity: number;
+};
 
 type Props = {
-
     orders: {
         data: OrderItemTypes[];
-    }
-    productCounts: {
-        product_id: number,
-        product_name: string,
-        total_quantity: string,
-        completed_quantity: string,
-    }
+    };
+    productCounts: ProductCount[];
     date: string;
     dailySales: string;
 };
@@ -90,7 +92,30 @@ const bookingTypeMap: Record<
 
 const LalamovePage: React.FC<Props> = ({ orders, productCounts, date, dailySales }) => {
 const [search, setSearch] = useState("");
-const [selectedDate, setSelectedDate] = useState<string>(date);
+const [selectedDate, setSelectedDate] = useState<string>(date.slice(0, 10));
+const [stockInputs, setStockInputs] = useState<Record<number, number>>({});
+
+useEffect(() => {
+    const next: Record<number, number> = {};
+    productCounts.forEach((p) => {
+        next[p.product_id] = p.ready_quantity ?? 0;
+    });
+    setStockInputs(next);
+}, [productCounts]);
+
+const saveReadyStock = (productId: number, quantity: number) => {
+    const safeQty = Math.max(0, Math.floor(quantity || 0));
+    setStockInputs((prev) => ({ ...prev, [productId]: safeQty }));
+    router.post(
+        "/production-stock",
+        {
+            product_id: productId,
+            production_date: selectedDate,
+            ready_quantity: safeQty,
+        },
+        { preserveScroll: true },
+    );
+};
 
 const handleSearch = () => {
     router.get(route("lalamove.index"), { search, date: selectedDate }, {
@@ -141,19 +166,73 @@ const handleReset = () => {
        
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-6 gap-4 pb-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-4 pb-4">
                     {productCounts.map((product) => {
-                        const remaining = product.total_quantity - product.completed_quantity;
+                        const remaining = Number(product.total_quantity) - Number(product.completed_quantity);
+                        const readyQty = stockInputs[product.product_id] ?? product.ready_quantity ?? 0;
+                        const toMake = Math.max(0, remaining - readyQty);
+
                         return (
                             <Card
                                 key={product.product_id}
-                                className={`p-4 ${remaining === 0 ? "bg-green-500 border-green-500" : "dark:bg-[#1E1F23]"}`}
+                                className={`p-4 space-y-2 ${remaining === 0 ? "bg-green-500 border-green-500 text-white" : "dark:bg-[#1E1F23]"}`}
                             >
-                                <div className="flex justify-between items-center">
-                                    <h3 className="font-semibold text-lg">{product.product_name}</h3>
-                                    <div className="text-lg font-bold">{product.completed_quantity} / {product.total_quantity}</div>
+                                <div className="flex justify-between items-center gap-2">
+                                    <h3 className="font-semibold text-base truncate">{product.product_name}</h3>
+                                    <div className="text-base font-bold shrink-0">{product.completed_quantity} / {product.total_quantity}</div>
                                 </div>
-                                <div className="text-sm dark:text-gray-200">REMAINING: {remaining}</div>
+
+                                <div className="flex justify-between text-xs opacity-90">
+                                    <span>REMAINING: {remaining}</span>
+                                    <span>TO MAKE: {toMake}</span>
+                                </div>
+
+                                <div className="pt-2 border-t border-border/50">
+                                    <div className="text-xs font-medium mb-1">Ready Stock</div>
+                                    <div className="flex items-center gap-1">
+                                        <Button
+                                            type="button"
+                                            size="icon"
+                                            variant="outline"
+                                            className="h-7 w-7 shrink-0"
+                                            onClick={() => saveReadyStock(product.product_id, readyQty - 1)}
+                                            disabled={readyQty <= 0}
+                                        >
+                                            <Minus className="h-3 w-3" />
+                                        </Button>
+                                        <Input
+                                            type="number"
+                                            min={0}
+                                            value={readyQty}
+                                            onChange={(e) =>
+                                                setStockInputs((prev) => ({
+                                                    ...prev,
+                                                    [product.product_id]: Math.max(0, Number(e.target.value)),
+                                                }))
+                                            }
+                                            onBlur={() => {
+                                                if (readyQty !== product.ready_quantity) {
+                                                    saveReadyStock(product.product_id, readyQty);
+                                                }
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === "Enter") {
+                                                    e.currentTarget.blur();
+                                                }
+                                            }}
+                                            className="h-7 text-center text-sm px-1"
+                                        />
+                                        <Button
+                                            type="button"
+                                            size="icon"
+                                            variant="outline"
+                                            className="h-7 w-7 shrink-0"
+                                            onClick={() => saveReadyStock(product.product_id, readyQty + 1)}
+                                        >
+                                            <Plus className="h-3 w-3" />
+                                        </Button>
+                                    </div>
+                                </div>
                             </Card>
                         );
                     })}

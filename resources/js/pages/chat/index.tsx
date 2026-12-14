@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import { Link } from '@inertiajs/react';
 import {
+    ArrowLeft,
     Bot,
     MessageSquare,
     Plus,
 } from 'lucide-react';
+import { dashboard } from '@/routes';
 
 import {
     Dialog,
@@ -93,6 +96,13 @@ export default function Index() {
             <header className="border-b">
                 <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
                     <div className="flex items-center gap-3">
+                        <Link
+                            href={dashboard()}
+                            title="Back to Dashboard"
+                            className="rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        >
+                            <ArrowLeft className="h-5 w-5" />
+                        </Link>
                         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                             <Bot className="h-5 w-5" />
                         </div>

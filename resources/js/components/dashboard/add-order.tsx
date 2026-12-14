@@ -13,9 +13,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useForm } from "@inertiajs/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { route } from "ziggy-js";
+import { toast } from "sonner";
 import { ProductProps } from "@/types/product";
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxGroup, ComboboxInput, ComboboxItem } from "../ui/combobox";
 import { Checkbox } from "../ui/checkbox";
@@ -39,7 +40,86 @@ interface OrderFormData {
 }
 
 
-export default function AddOrder() {
+export interface ParsedOrderJson {
+    customer?: {
+        name?: string | null;
+        contact_number?: string | null;
+    };
+    orders?: Array<{
+        product_name?: string | null;
+        quantity?: number | null;
+        delivery_date?: string | null;
+        delivery_address?: string | null;
+        dedication?: string | null;
+    }>;
+    delivery_method?: string | null;
+    pickup_location?: string | null;
+}
+
+interface AddOrderProps {
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    initialData?: ParsedOrderJson | null;
+    hideTrigger?: boolean;
+    onSuccess?: () => void;
+}
+
+function findProductId(
+    productName: string | null | undefined,
+    products: ProductProps[],
+): number | null {
+    if (!productName) return null;
+    const target = productName.trim().toLowerCase();
+    if (!target) return null;
+
+    const exact = products.find(
+        (p) => p.name.trim().toLowerCase() === target,
+    );
+    if (exact) return exact.id;
+
+    const partial = products.find(
+        (p) =>
+            p.name.trim().toLowerCase().includes(target) ||
+            target.includes(p.name.trim().toLowerCase()),
+    );
+    return partial ? partial.id : null;
+}
+
+function formatDeliveryDate(dateStr: string | null | undefined): string {
+    if (!dateStr) return "";
+    const trimmed = dateStr.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+        return `${trimmed}T09:00`;
+    }
+    if (trimmed.includes("T")) {
+        const [date, time] = trimmed.split("T");
+        const hour = time?.split(":")[0] ?? "09";
+        return `${date}T${hour.padStart(2, "0")}:00`;
+    }
+    return "";
+}
+
+function mapBookingType(
+    deliveryMethod: string | null | undefined,
+): OrderItem["booking_type"] {
+    if (!deliveryMethod) return "staff_booked";
+    const normalized = deliveryMethod.trim().toLowerCase();
+    if (normalized === "pickup" || normalized === "pick up" || normalized === "pick-up") {
+        return "pickup";
+    }
+    if (normalized === "customer_booked" || normalized === "customer") {
+        return "customer_booked";
+    }
+    return "staff_booked";
+}
+
+export default function AddOrder({
+    open,
+    onOpenChange,
+    initialData,
+    hideTrigger = false,
+    onSuccess,
+}: AddOrderProps = {}) {
     const { data, setData, post, processing, errors, reset } = useForm<OrderFormData>({
         name: "",
         username: "",
@@ -60,14 +140,98 @@ export default function AddOrder() {
 
     const [products, setProducts] = useState<ProductProps[]>([]);
     const [customers, setCustomers] = useState<any[]>([]);
-    const [filtered, setFiltered] = useState<Customer[]>([]);
-    const [isOpen, setIsOpen] = useState(false);
+    const [filtered, setFiltered] = useState<any[]>([]);
+    const [internalOpen, setInternalOpen] = useState(false);
     const [copyAddress, setCopyAddress] = useState<boolean[]>([]);
+    const prefilledRef = useRef<ParsedOrderJson | null>(null);
+    const productsMatchedRef = useRef(false);
+
+    const isOpen = open !== undefined ? open : internalOpen;
+    const setIsOpen = onOpenChange ?? setInternalOpen;
 
     useEffect(() => {
         axios.get("/api/products").then((res) => setProducts(res.data));
         axios.get("/api/customers").then((res) => setCustomers(res.data));
     }, []);
+
+    useEffect(() => {
+        if (!isOpen) {
+            prefilledRef.current = null;
+            productsMatchedRef.current = false;
+            return;
+        }
+
+        if (!initialData) return;
+
+        if (prefilledRef.current !== initialData) {
+            prefilledRef.current = initialData;
+            productsMatchedRef.current = products.length > 0;
+
+            const customerName = initialData.customer?.name ?? "";
+            const contactNumber = initialData.customer?.contact_number ?? "";
+            const matchedCustomer = customers.find(
+                (c) =>
+                    (contactNumber && c.phone === contactNumber) ||
+                    (customerName &&
+                        c.name?.toLowerCase() === customerName.toLowerCase()),
+            );
+
+            const defaultBookingType = mapBookingType(initialData.delivery_method);
+            const parsedItems: OrderItem[] =
+                initialData.orders && initialData.orders.length > 0
+                    ? initialData.orders.map((order) => ({
+                          product_id: findProductId(order.product_name, products),
+                          quantity: order.quantity && order.quantity > 0 ? order.quantity : 1,
+                          delivery_date: formatDeliveryDate(order.delivery_date),
+                          booking_type: defaultBookingType,
+                          delivery_address:
+                              order.delivery_address ??
+                              initialData.pickup_location ??
+                              "",
+                          memo: order.dedication ?? "",
+                      }))
+                    : [
+                          {
+                              product_id: null,
+                              quantity: 1,
+                              delivery_date: "",
+                              booking_type: defaultBookingType,
+                              delivery_address: initialData.pickup_location ?? "",
+                              memo: "",
+                          },
+                      ];
+
+            setCopyAddress(parsedItems.map(() => false));
+            setData({
+                name: matchedCustomer?.name ?? customerName,
+                username: matchedCustomer?.username ?? customerName,
+                address:
+                    matchedCustomer?.address ??
+                    initialData.orders?.[0]?.delivery_address ??
+                    initialData.pickup_location ??
+                    "",
+                phone: matchedCustomer?.phone ?? contactNumber,
+                source: matchedCustomer?.source ?? "Facebook",
+                items: parsedItems,
+            });
+            return;
+        }
+
+        if (!productsMatchedRef.current && products.length > 0 && initialData.orders?.length) {
+            productsMatchedRef.current = true;
+            setData((prev) => ({
+                ...prev,
+                items: prev.items.map((item, idx) => {
+                    if (item.product_id !== null) return item;
+                    const sourceOrder = initialData.orders?.[idx];
+                    return {
+                        ...item,
+                        product_id: findProductId(sourceOrder?.product_name, products),
+                    };
+                }),
+            }));
+        }
+    }, [isOpen, initialData, products, customers]);
 
     const handleSearch = (value: string) => {
         setData("username", value);
@@ -98,7 +262,14 @@ export default function AddOrder() {
     const addItem = () => {
         setData("items", [
         ...data.items,
-        { product_id: null, quantity: 1, delivery_date: "", delivery_address: "", memo: "" },
+        {
+            product_id: null,
+            quantity: 1,
+            delivery_date: "",
+            booking_type: "staff_booked",
+            delivery_address: "",
+            memo: "",
+        },
         ]);
     };
 
@@ -115,21 +286,32 @@ export default function AddOrder() {
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-            post(route("transaction.orders.store"), {
-            onSuccess: () => {
+        post(route("transaction.orders.store"), {
+            onSuccess: (page) => {
+                const flash = (page.props as { flash?: { error?: string } })?.flash;
+                if (flash?.error) {
+                    toast.error(flash.error);
+                    return;
+                }
                 setIsOpen(false);
                 reset();
+                onSuccess?.();
+            },
+            onError: () => {
+                toast.error("Please check the highlighted fields and try again.");
             },
         });
     };
 
     return (
         <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-        <AlertDialogTrigger asChild>
-            <Button>
-                <PlusIcon className="mr-2" /> Add Order
-            </Button>
-        </AlertDialogTrigger>
+        {!hideTrigger && (
+            <AlertDialogTrigger asChild>
+                <Button>
+                    <PlusIcon className="mr-2" /> Add Order
+                </Button>
+            </AlertDialogTrigger>
+        )}
 
         <AlertDialogContent className="sm:max-w-[60vw] max-h-[90vh] overflow-y-auto">
             <AlertDialogHeader>
@@ -161,6 +343,7 @@ export default function AddOrder() {
                         )}
                         </ComboboxContent>
                     </Combobox>
+                    {errors.username && <p className="text-red-500 text-sm">{errors.username}</p>}
                     {errors.customer_id && <p className="text-red-500 text-sm">{errors.customer_id}</p>}
                 </div>
 
