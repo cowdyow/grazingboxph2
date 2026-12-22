@@ -2,12 +2,25 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import AppLayout from "@/layouts/app-layout";
 import { dashboard } from "@/routes";
 import { BreadcrumbItem } from "@/types";
-import { Head } from "@inertiajs/react";
+import { Head, router } from "@inertiajs/react";
 import React from "react";
 import { OrderItemTypes } from "@/types/order_items";
 import { TransactionTypes } from "@/types/transactions";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Trash2Icon } from "lucide-react";
 import EditOrderItem from "./components/edit-order-item";
 
 type Props = {
@@ -30,8 +43,33 @@ const Show: React.FC<Props> = ({ transaction }) => {
 
             {/* Transaction Header */}
             <Card className="mb-6">
-                <CardHeader>
+                <CardHeader className="flex flex-row items-center justify-between gap-4">
                     <CardTitle>Transaction Details - #{transaction.data.order_number}</CardTitle>
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="destructive" size="sm">
+                                <Trash2Icon className="mr-2 h-4 w-4" />
+                                Delete Transaction
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Delete Transaction #{transaction.data.order_number}?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This will permanently delete this transaction and all of its order items. This action cannot be undone.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                    onClick={() => router.delete(`/transactions/${transaction.data.id}`)}
+                                >
+                                    Delete
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
                 </CardHeader>
                 <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -77,6 +115,34 @@ const Show: React.FC<Props> = ({ transaction }) => {
                                         {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
                                     </Badge>
                                     <EditOrderItem orderItem={item} />
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button size="icon" variant="destructive">
+                                                <Trash2Icon className="h-4 w-4" />
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Delete Order Item?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    Are you sure you want to remove {item.quantity}x {item.product_name} from this transaction?
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction
+                                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                                    onClick={() =>
+                                                        router.delete(`/transactions/orders/${item.id}`, {
+                                                            preserveScroll: true,
+                                                        })
+                                                    }
+                                                >
+                                                    Delete
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
                                     </div>
                                 </div>
                                 <div className="text-sm text-gray-500">

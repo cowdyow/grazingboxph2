@@ -26,14 +26,26 @@ class LalamoveRiderController extends Controller
 
         $dailySales = $this->dailyOrderService->getDailySales($filterDate);
 
+        $search = trim((string) $request->input('search', ''));
+
+        $allDayOrders = OrderItem::whereDate('delivery_date', $filterDate)
+            ->with(['product'])
+            ->get();
+
         $orders = OrderItem::whereDate('delivery_date', $filterDate)
             ->with(['transaction.customer', 'product', 'lalamove'])
-            ->when($request->search, function ($query, $search) {
-                $query->whereHas('transaction.customer', function ($q) use ($search) {
-                    $q->where('username', 'like', "%{$search}%")
-                        ->orWhere('name', 'like', "%{$search}%");
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($outer) use ($search) {
+                    $outer->whereHas('transaction.customer', function ($q) use ($search) {
+                        $q->where('username', 'like', "%{$search}%")
+                            ->orWhere('name', 'like', "%{$search}%")
+                            ->orWhere('phone', 'like', "%{$search}%");
+                    })->orWhereHas('transaction', function ($q) use ($search) {
+                        $q->where('order_number', 'like', "%{$search}%");
+                    });
                 });
             })
+            ->orderByRaw("CASE WHEN is_urgent = 1 AND status != 'completed' THEN 0 ELSE 1 END")
             ->orderBy('delivery_date')
             ->get();
 
@@ -41,7 +53,7 @@ class LalamoveRiderController extends Controller
             ->get()
             ->keyBy('product_id');
 
-        $productCounts = $orders->groupBy('product_id')->map(function ($items, $productId) use ($stocks) {
+        $productCounts = $allDayOrders->groupBy('product_id')->map(function ($items, $productId) use ($stocks) {
             $productName = $items->first()->product->name ?? 'Unknown';
             $totalQuantity = $items->sum('quantity');
             $completedQuantity = $items->where('status', 'completed')->sum('quantity');
@@ -60,6 +72,7 @@ class LalamoveRiderController extends Controller
             'productCounts' => $productCounts,
             'date' => $filterDate->toDateString(),
             'dailySales' => $dailySales,
+            'search' => $search,
         ]);
     }
 
@@ -184,5 +197,20 @@ class LalamoveRiderController extends Controller
         return redirect()
             ->back()
             ->with('success', 'Order Status has been updated');
+    }
+
+    public function toggleUrgent(Request $request, OrderItem $orderItem)
+    {
+        $isUrgent = $request->has('is_urgent')
+            ? $request->boolean('is_urgent')
+            : ! $orderItem->is_urgent;
+
+        $orderItem->update([
+            'is_urgent' => $isUrgent,
+        ]);
+
+        return redirect()
+            ->back()
+            ->with('success', $isUrgent ? 'Order marked as urgent.' : 'Urgent flag removed.');
     }
 }

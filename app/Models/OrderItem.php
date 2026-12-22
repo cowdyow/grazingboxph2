@@ -9,6 +9,10 @@ class OrderItem extends Model
 {
     protected $guarded = ['id'];
 
+    protected $casts = [
+        'is_urgent' => 'boolean',
+    ];
+
     protected static function booted(): void
     {
         static::updated(function (OrderItem $orderItem) {

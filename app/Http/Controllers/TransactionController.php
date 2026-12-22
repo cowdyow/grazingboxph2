@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\TransactionResource;
+use App\Models\DailyProductionStock;
 use App\Models\Transaction;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TransactionController extends Controller
 {
@@ -76,8 +79,29 @@ class TransactionController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Transaction $transaction)
     {
-        //
+        DB::transaction(function () use ($transaction) {
+            foreach ($transaction->orderItems as $item) {
+                if (strtolower((string) $item->status) === 'completed') {
+                    $date = Carbon::parse($item->delivery_date)->toDateString();
+                    $stock = DailyProductionStock::firstOrCreate(
+                        [
+                            'product_id' => $item->product_id,
+                            'production_date' => $date,
+                        ],
+                        ['ready_quantity' => 0]
+                    );
+                    $stock->increment('ready_quantity', $item->quantity);
+                }
+            }
+
+            $transaction->orderItems()->delete();
+            $transaction->delete();
+        });
+
+        return redirect()
+            ->route('transactions.index')
+            ->with('success', 'Transaction has been deleted.');
     }
 }

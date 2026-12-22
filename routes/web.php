@@ -36,6 +36,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('transaction.orders.store');
 
     Route::put('/lalamove/{orderItem}/status', [LalamoveRiderController::class, 'updateStatus'])->name('lalamove.updateStatus');
+    Route::put('/lalamove/{orderItem}/urgent', [LalamoveRiderController::class, 'toggleUrgent'])->name('lalamove.toggleUrgent');
 
     Route::post('/production-stock', ProductionStockController::class)->name('production-stock.store');
    

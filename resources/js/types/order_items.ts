@@ -13,6 +13,7 @@ export type OrderItemTypes = {
     booking_type: string;
     memo: string;
     status: string;
+    is_urgent: boolean;
     created_at: string;
     picked_up_at: string;
 

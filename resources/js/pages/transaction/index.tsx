@@ -12,6 +12,19 @@ import {
 } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Trash2Icon } from "lucide-react";
 import { route } from "ziggy-js";
 import { TransactionTypes } from "@/types/transactions";
 import transactionsRoute from "@/routes/transactions";
@@ -82,6 +95,7 @@ const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
                                 <TableHead>Customer</TableHead>
                                 <TableHead>Status</TableHead>
                                 <TableHead>Created At</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -95,11 +109,41 @@ const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
                                     <TableCell>{item.customer.name} / {item.customer.username} </TableCell>
                                     <TableCell>{item.status}</TableCell>
                                     <TableCell>{item.created_at}</TableCell>
+                                    <TableCell className="text-right">
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button size="icon" variant="destructive">
+                                                    <Trash2Icon className="h-4 w-4" />
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Delete Transaction #{item.order_number}?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This will permanently delete this transaction and all of its order items.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction
+                                                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                                        onClick={() =>
+                                                            router.delete(`/transactions/${item.id}`, {
+                                                                preserveScroll: true,
+                                                            })
+                                                        }
+                                                    >
+                                                        Delete
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </TableCell>
                                 </TableRow>
                             ))
                             ) : (
                             <TableRow>
-                                <TableCell colSpan={4} className="text-center">
+                                <TableCell colSpan={5} className="text-center">
                                 No transactions found.
                                 </TableCell>
                             </TableRow>

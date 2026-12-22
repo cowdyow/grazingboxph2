@@ -27,6 +27,7 @@ class OrderItemResource extends JsonResource
             'booking_type' => $this->booking_type,
             'picked_up_at' => $this->picked_up_at,
             'status' => $this->status,
+            'is_urgent' => (bool) $this->is_urgent,
             'created_at' => $this->created_at,
             'delivery_time' => Carbon::parse($this->delivery_date)->format('g:i A'),
 

@@ -28,6 +28,6 @@ class ProductionStockController extends Controller
             ]
         );
 
-        return redirect()->back()->with('success', 'Ready stock updated.');
+        return redirect()->back()->with('success', '   updated.');
     }
 }
