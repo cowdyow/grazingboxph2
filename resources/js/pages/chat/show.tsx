@@ -123,7 +123,7 @@ export default function Show({ conversation }: Props) {
     };
 
     return (
-        <div className="flex h-screen flex-col bg-zinc-950">
+        <div className="flex h-screen flex-col ">
             {/* Header */}
 
             <header className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">

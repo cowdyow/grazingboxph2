@@ -3,6 +3,7 @@
 use App\Http\Controllers\AIAssistantController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\LalamoveRiderController;
 use App\Http\Controllers\NewTransactionController;
 use App\Http\Controllers\OrderItemController;
@@ -30,6 +31,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('transactions/orders', OrderItemController::class)->shallow();
 
     Route::resource('sales', SalesController::class);
+
+    Route::resource('expenses', ExpenseController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::post('/expense-items', [ExpenseController::class, 'storeItem'])->name('expense-items.store');
+    Route::delete('/expense-items/{expenseItem}', [ExpenseController::class, 'destroyItem'])->name('expense-items.destroy');
 
 
     Route::post('/new-transaction', NewTransactionController::class)

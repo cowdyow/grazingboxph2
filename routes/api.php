@@ -36,7 +36,7 @@ Route::name('api.')->group(function () {
     Route::post('/conversations', [
         ChatController::class,
         'store',
-    ])->name('conversations.store');
+    ])->middleware('web')->name('conversations.store');
 
     // Load a conversation and its messages
     Route::get('/conversations/{conversation}', [
@@ -48,11 +48,11 @@ Route::name('api.')->group(function () {
     Route::post('/conversations/{conversation}/messages', [
         ChatController::class,
         'message',
-    ])->name('conversations.messages.store');
+    ])->middleware('web')->name('conversations.messages.store');
 
     // Delete a conversation
     Route::delete('/conversations/{conversation}', [
         ChatController::class,
         'destroy',
-    ])->name('conversations.destroy');
+    ])->middleware('web')->name('conversations.destroy');
 });

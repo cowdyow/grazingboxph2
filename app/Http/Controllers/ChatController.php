@@ -27,21 +27,29 @@ class ChatController extends Controller
         ]);
     }
 
-    public function show(Conversation $conversation)
+    public function show(Request $request, Conversation $conversation)
     {
-        /* abort_unless(
-            $conversation->user_id === auth()->id(),
-            403
-        ); */
-
         $conversation->load([
             'messages' => function ($query) {
                 $query->orderBy('id');
             },
         ]);
 
-        return inertia('chat/show', [
-            'conversation' => $conversation,
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+            return response()->json($conversation);
+        }
+
+        $user = Auth::user();
+        $conversations = $user
+            ? Conversation::query()
+                ->where('user_id', $user->id)
+                ->latest('updated_at')
+                ->get()
+            : collect();
+
+        return inertia('chat/index', [
+            'conversations' => $conversations,
+            'activeConversation' => $conversation,
         ]);
     }
 
@@ -87,5 +95,13 @@ class ChatController extends Controller
         return response()->json([
             'message' => $assistantMessage,
         ]);
+    }
+
+    public function destroy(Conversation $conversation)
+    {
+        $conversation->messages()->delete();
+        $conversation->delete();
+
+        return response()->json(['deleted' => true]);
     }
 }

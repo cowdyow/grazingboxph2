@@ -13,9 +13,12 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { BookOpen, Folder, GrapeIcon, LayoutGrid, MessageSquare } from 'lucide-react';
+import { CalendarIcon, ChartNoAxesColumnIcon, DollarSign, GrapeIcon, LayoutGrid, ListOrdered, MessageSquare } from 'lucide-react';
 import AppLogo from './app-logo';
 import products from '@/routes/products';
+import lalamove from '@/routes/lalamove';
+import transactions from '@/routes/transactions';
+import sales from '@/routes/sales';
 import conversations from '@/routes/api/conversations';
 
 const mainNavItems: NavItem[] = [
@@ -25,9 +28,29 @@ const mainNavItems: NavItem[] = [
         icon: LayoutGrid,
     },
     {
+        title: 'Monthly Transaction',
+        href: transactions.index(),
+        icon: ListOrdered,
+    },
+    {
+        title: 'Daily Orders',
+        href: lalamove.index(),
+        icon: CalendarIcon,
+    },
+    {
         title: 'Products',
         href: products.index(),
         icon: GrapeIcon,
+    },
+    {
+        title: 'Sales',
+        href: sales.index(),
+        icon: ChartNoAxesColumnIcon,
+    },
+    {
+        title: 'Expenses',
+        href: '/expenses',
+        icon: DollarSign,
     },
     {
         title: 'Conversations',

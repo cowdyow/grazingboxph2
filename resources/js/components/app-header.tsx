@@ -75,10 +75,8 @@ const mainNavItems: NavItem[] = [
     },
     {
         title: 'Expenses',
-        href: '#',
+        href: '/expenses',
         icon: DollarSign,
-        isActive: true,
-        badge: 'Coming Soon',
     },
 ];
 
