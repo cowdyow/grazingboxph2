@@ -16,18 +16,19 @@ class TransactionController extends Controller
      */
     public function index(Request $request)
     {
-        $month = $request->query('month'); // expected format: YYYY-MM
+        $month = $request->query('month', now()->format('Y-m')); // expected format: YYYY-MM
 
-        $transactions = Transaction::with(['customer'])
+        $transactions = Transaction::with(['customer', 'orderItems.product'])
             ->when($month, function ($query, $month) {
                 $query->whereMonth('created_at', '=', date('m', strtotime($month)))
                     ->whereYear('created_at', '=', date('Y', strtotime($month)));
             })
+            ->latest('id')
             ->get();
 
         return inertia('transaction/index', [
             'transactions' => TransactionResource::collection($transactions),
-            'selectedMonth' => $month ?? now()->format('Y-m'), // for frontend default
+            'selectedMonth' => $month,
         ]);
     }
 
