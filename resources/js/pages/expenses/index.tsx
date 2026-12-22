@@ -183,7 +183,7 @@ export default function ExpensesPage({
     const topCategory = breakdown[0] ?? null;
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppLayout /* breadcrumbs={breadcrumbs} */>
             <Head title={`Expenses - ${monthLabel}`} />
 
             <div className="space-y-6">
