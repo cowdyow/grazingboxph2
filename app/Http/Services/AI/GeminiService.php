@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 class GeminiService
 {
     private string $baseUrl =
-        'https://generativelanguage.googleapis.com/v1beta/models';
+    'https://generativelanguage.googleapis.com/v1beta/models';
 
     public function chat(array $messages): string
     {
@@ -18,7 +18,7 @@ class GeminiService
         $url = "{$this->baseUrl}/{$model}:generateContent?key={$apiKey}";
 
         $contents = collect($messages)
-            ->map(fn ($message) => [
+            ->map(fn($message) => [
                 'role' => $message['role'] === 'assistant'
                     ? 'model'
                     : 'user',
@@ -32,9 +32,11 @@ class GeminiService
             ->values()
             ->toArray();
 
-        $response = Http::post($url, [
-            'contents' => $contents,
-        ]);
+        $response = Http::connectTimeout(10)
+            ->timeout(120)
+            ->post($url, [
+                'contents' => $contents,
+            ]);
 
         if ($response->failed()) {
             throw new Exception(
