@@ -6,57 +6,164 @@ use Carbon\Carbon;
 
 class OrderFormParserService
 {
+    private const PRODUCT_SIZES = 'Moyenne|Grande|Petite';
+
+    private const NUMBER_WORDS = [
+        'a' => 1,
+        'an' => 1,
+        'one' => 1,
+        'two' => 2,
+        'three' => 3,
+        'four' => 4,
+        'five' => 5,
+        'six' => 6,
+        'seven' => 7,
+        'eight' => 8,
+        'nine' => 9,
+        'ten' => 10,
+    ];
+
+    private const MONTHS_PATTERN = 'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec';
+
+    /**
+     * Label aliases mapped to canonical field names.
+     * Each entry is [alias, allowWithoutColon].
+     */
+    private const FIELD_LABELS = [
+        ['Contact name', 'customer_name', true],
+        ['Customer name', 'customer_name', true],
+        ['Full name', 'customer_name', true],
+        ['Receiver name', 'customer_name', true],
+        ['Recipient name', 'customer_name', true],
+        ['Name', 'customer_name', false],
+
+        ['Contact number', 'contact_number', true],
+        ['Contact no.', 'contact_number', true],
+        ['Contact no', 'contact_number', true],
+        ['Contact #', 'contact_number', true],
+        ['Mobile number', 'contact_number', true],
+        ['Mobile no.', 'contact_number', true],
+        ['Mobile no', 'contact_number', true],
+        ['Phone number', 'contact_number', true],
+        ['Phone no.', 'contact_number', true],
+        ['Phone no', 'contact_number', true],
+        ['CP #', 'contact_number', true],
+        ['CP no.', 'contact_number', true],
+        ['CP no', 'contact_number', true],
+        ['Phone', 'contact_number', false],
+
+        ['Delivery address', 'delivery_address', true],
+        ['Drop-off address', 'delivery_address', true],
+        ['Drop off address', 'delivery_address', true],
+        ['Drop-off', 'delivery_address', false],
+        ['Drop off', 'delivery_address', false],
+        ['Address', 'delivery_address', false],
+
+        ['Box size/s', 'sizes', true],
+        ['Box sizes', 'sizes', true],
+        ['Box size', 'sizes', true],
+        ['Size/s', 'sizes', true],
+        ['Sizes', 'sizes', true],
+        ['Size', 'sizes', false],
+        ['Order/s', 'sizes', false],
+        ['Orders', 'sizes', false],
+        ['Order', 'sizes', false],
+
+        ['Number of boxes', 'number_of_boxes', true],
+        ['Number of box', 'number_of_boxes', true],
+        ['No. of boxes', 'number_of_boxes', true],
+        ['No of boxes', 'number_of_boxes', true],
+        ['No. of box', 'number_of_boxes', true],
+        ['No of box', 'number_of_boxes', true],
+        ['Quantity', 'number_of_boxes', false],
+        ['Qty', 'number_of_boxes', false],
+
+        ['Date of delivery', 'delivery_date', true],
+        ['Delivery date', 'delivery_date', true],
+        ['Date of pick up', 'delivery_date', true],
+        ['Date of pick-up', 'delivery_date', true],
+        ['Date of pickup', 'delivery_date', true],
+        ['Pick up date', 'delivery_date', true],
+        ['Pick-up date', 'delivery_date', true],
+        ['Pickup date', 'delivery_date', true],
+        ['Date & time', 'delivery_date', true],
+        ['Date and time', 'delivery_date', true],
+        ['Date/time', 'delivery_date', true],
+        ['Date', 'delivery_date', false],
+
+        ['Time of delivery', 'delivery_time', true],
+        ['Delivery time', 'delivery_time', true],
+        ['Time of pick up', 'delivery_time', true],
+        ['Time of pick-up', 'delivery_time', true],
+        ['Time of pickup', 'delivery_time', true],
+        ['Pick up time', 'delivery_time', true],
+        ['Pick-up time', 'delivery_time', true],
+        ['Pickup time', 'delivery_time', true],
+        ['Time', 'delivery_time', false],
+
+        ['Dedication (optional)', 'dedication', true],
+        ['Note/Dedication', 'dedication', true],
+        ['Card message', 'dedication', true],
+        ['Dedication', 'dedication', false],
+        ['Message', 'dedication', false],
+        ['Note', 'dedication', false],
+
+        ['Delivery via', 'delivery_details', true],
+        ['Delivery method', 'delivery_details', true],
+        ['Mode of delivery', 'delivery_details', true],
+        ['Courier', 'delivery_details', false],
+        ['MOD', 'delivery_details', false],
+
+        ['Pick up pin', 'pickup_location', true],
+        ['Pick-up pin', 'pickup_location', true],
+        ['Pickup pin', 'pickup_location', true],
+        ['Pick up location', 'pickup_location', true],
+        ['Pick-up location', 'pickup_location', true],
+        ['Pickup location', 'pickup_location', true],
+        ['Pick up address', 'pickup_location', true],
+        ['Pick-up address', 'pickup_location', true],
+        ['Pickup address', 'pickup_location', true],
+        ['Pick up at', 'pickup_location', false],
+        ['Pick-up at', 'pickup_location', false],
+        ['Pickup at', 'pickup_location', false],
+        ['Pick up', 'pickup_location', false],
+        ['Pick-up', 'pickup_location', false],
+        ['Pickup', 'pickup_location', false],
+    ];
+
     public function parse(string $text): array
     {
-        $text = preg_replace('/\s+/', ' ', trim($text));
+        $normalized = $this->normalizeText($text);
+        $fields = $this->extractFields($normalized);
 
-        $customerName = $this->extract($text, 'Contact name', [
-            'Contact number',
-        ]);
+        $customerName = $fields['customer_name'] ?? null;
+        $contactNumber = $fields['contact_number'] ?? null;
+        $deliveryAddress = $fields['delivery_address'] ?? null;
+        $sizes = $fields['sizes'] ?? null;
+        $numberOfBoxes = $fields['number_of_boxes'] ?? null;
+        $deliveryDate = $fields['delivery_date'] ?? null;
+        $deliveryTime = $fields['delivery_time'] ?? null;
+        $dedication = $fields['dedication'] ?? null;
+        $deliveryDetails = $fields['delivery_details'] ?? null;
+        $pickupLocation = $fields['pickup_location'] ?? null;
 
-        $contactNumber = $this->extract($text, 'Contact number', [
-            'Delivery address',
-        ]);
+        $deliveryDateText = $this->combineDateAndTimeText($deliveryDate, $deliveryTime);
 
-        $deliveryAddress = $this->extract($text, 'Delivery address', [
-            'Size/s',
-            'Sizes',
-        ]);
-
-        $sizes = $this->extract($text, 'Size/s', [
-            'Date of delivery',
-            'Dedication (optional)',
-            'Delivery via',
-            'Pick up',
-        ]) ?? $this->extract($text, 'Sizes', [
-            'Date of delivery',
-            'Dedication (optional)',
-            'Delivery via',
-            'Pick up',
-        ]);
-
-        $deliveryDate = $this->extract($text, 'Date of delivery', [
-            'Dedication (optional)',
-            'Delivery via',
-            'Pick up',
-        ]);
-
-        $dedication = $this->extract($text, 'Dedication (optional)', [
-            'Delivery via',
-            'Pick up',
-            '🛵Delivery via',
-        ]);
-
-        $deliveryDetails = $this->extract($text, 'Delivery via', [
-            'Pick up',
-        ]);
-
-        $pickupLocation = $this->extract($text, 'Pick up', []);
-
-        $items = $this->parseSizes($sizes);
-
-        $items = $this->parseProductDates($deliveryDate, $items);
+        $items = $this->parseSizes($sizes, $numberOfBoxes);
+        $items = $this->parseProductDates($deliveryDate, $items, $deliveryTime);
         $items = $this->parseProductDedications($dedication, $items);
+
+        $deliveryMonths = $this->parseDeliveryMonths($deliveryDateText);
+
+        if (empty($deliveryMonths)) {
+            $deliveryMonths = array_values(array_unique(array_filter(array_map(function ($item) {
+                if (empty($item['delivery_date'])) {
+                    return null;
+                }
+
+                return Carbon::parse($item['delivery_date'])->format('F');
+            }, $items))));
+        }
 
         return [
             'customer' => [
@@ -67,132 +174,288 @@ class OrderFormParserService
                 'product_name' => $item['size'],
                 'quantity' => $item['quantity'],
                 'delivery_date' => $item['delivery_date'] ?? null,
-                'delivery_months' => $this->parseDeliveryMonths($deliveryDate),
-                'delivery_date_text' => $deliveryDate,
+                'delivery_months' => $deliveryMonths,
+                'delivery_date_text' => $deliveryDateText,
                 'delivery_address' => $deliveryAddress,
                 'dedication' => $item['dedication'] ?? null,
             ], $items),
-            'delivery_method' => $this->parseDeliveryMethod($deliveryDetails),
+            'delivery_method' => $this->parseDeliveryMethod(
+                $deliveryDetails,
+                $pickupLocation,
+                $deliveryAddress,
+                $deliveryDateText
+            ),
             'pickup_location' => $pickupLocation,
         ];
     }
 
-    private function extract(
-        string $text,
-        string $label,
-        array $nextLabels
-    ): ?string {
-        $next = implode('|', array_map(
-            fn ($item) => preg_quote($item, '/'),
-            $nextLabels
-        ));
-
-        $lookahead = $next
-            ? '(?=\s+(?:' . $next . ')\s*:?\s*|$)'
-            : '$';
-
-        $pattern = '/'
-            . preg_quote($label, '/')
-            . '\s*:?\s*(.*?)'
-            . $lookahead
-            . '/is';
-
-        if (!preg_match($pattern, $text, $matches)) {
-            return null;
+    private function normalizeText(string $text): string
+    {
+        if (function_exists('mb_check_encoding') && !mb_check_encoding($text, 'UTF-8')) {
+            $converted = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
+            if (is_string($converted)) {
+                $text = $converted;
+            }
         }
 
-        return trim($matches[1]) ?: null;
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        $text = preg_replace('/[\x{200B}-\x{200D}\x{FEFF}]/u', '', $text) ?? $text;
+        $text = preg_replace('/[\x{00A0}\x{2007}\x{202F}]/u', ' ', $text) ?? $text;
+
+        return trim($text);
     }
 
-    
-    private function parseSizes(?string $sizes): array
+    /**
+     * Tokenize the entire form into known labeled sections in a single left-to-right pass.
+     *
+     * @return array<string, ?string>
+     */
+    private function extractFields(string $text): array
+    {
+        if ($text === '') {
+            return [];
+        }
+
+        $entries = self::FIELD_LABELS;
+        usort($entries, fn ($a, $b) => strlen($b[0]) <=> strlen($a[0]));
+
+        $aliasToField = [];
+        $allAliases = [];
+        $unambiguousAliases = [];
+
+        foreach ($entries as [$alias, $field, $allowWithoutColon]) {
+            $aliasToField[strtolower($alias)] = $field;
+            $escaped = preg_quote($alias, '/');
+            $allAliases[] = $escaped;
+
+            if ($allowWithoutColon) {
+                $unambiguousAliases[] = $escaped;
+            }
+        }
+
+        $prefix = '(?:(?:^|\s)[*•\-–—\p{So}\p{Sk}\x{FE0F}]*\s*|[\p{So}\x{FE0F}]+\s*)';
+        $colonLabels = '(?:' . implode('|', $allAliases) . ')\s*:';
+        $bareLabels = '(?:' . implode('|', $unambiguousAliases) . ')(?=\s|$)';
+
+        $pattern = '/' . $prefix . '(?<label>' . $colonLabels . '|' . $bareLabels . ')/iu';
+
+        if (!preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE)) {
+            return [];
+        }
+
+        $tokens = [];
+        $count = count($matches[0]);
+
+        for ($i = 0; $i < $count; $i++) {
+            $fullMatch = $matches[0][$i][0];
+            $fullOffset = $matches[0][$i][1];
+            $labelRaw = $matches['label'][$i][0];
+
+            $labelKey = strtolower(trim(rtrim($labelRaw, ':')));
+            $field = $aliasToField[$labelKey] ?? null;
+
+            if (!$field) {
+                continue;
+            }
+
+            $tokens[] = [
+                'field' => $field,
+                'start' => $fullOffset,
+                'value_start' => $fullOffset + strlen($fullMatch),
+            ];
+        }
+
+        $fields = [];
+        $tokenCount = count($tokens);
+
+        for ($i = 0; $i < $tokenCount; $i++) {
+            $field = $tokens[$i]['field'];
+            $valueStart = $tokens[$i]['value_start'];
+            $valueEnd = $tokens[$i + 1]['start'] ?? strlen($text);
+
+            $rawValue = substr($text, $valueStart, $valueEnd - $valueStart);
+            $cleanValue = preg_replace('/\s+/u', ' ', trim($rawValue));
+            $cleanValue = $cleanValue !== '' ? $cleanValue : null;
+
+            // Keep the first non-empty match for each canonical field.
+            if (!isset($fields[$field]) && $cleanValue !== null) {
+                $fields[$field] = $cleanValue;
+            }
+        }
+
+        return $fields;
+    }
+
+    private function parseSizes(?string $sizes, ?string $numberOfBoxes = null): array
     {
         if (!$sizes) {
             return [];
         }
 
-        $items = [];
-
-        // Format: 1 Moyenne and 3 Grande
-        preg_match_all(
-            '/(\d+)\s+(Moyenne|Grande|Petite)\b/i',
-            $sizes,
-            $matches,
-            PREG_SET_ORDER
+        $normalized = str_replace(
+            ['“', '”', '″', '‘', '’', '′'],
+            ['"', '"', '"', "'", "'", "'"],
+            $sizes
         );
 
-        foreach ($matches as $match) {
-            $items[] = [
-                'size' => ucfirst(strtolower($match[2])),
-                'quantity' => (int) $match[1],
-                'delivery_date' => null,
-                'dedication' => null,
-            ];
+        // Strip box dimensions (e.g., 8x7.5", 8 x 7.5 in, 10×10 box) so numbers inside
+        // dimensions are never mistaken for quantities.
+        $normalized = preg_replace(
+            '/(?<![a-zA-Z0-9])\d+(?:\.\d+)?\s*(?:["\']|in(?:ch(?:es)?)?\.?|cm)?\s*[x×\*]\s*\d+(?:\.\d+)?\s*(?:["\']|in(?:ch(?:es)?)?\.?|cm)?(?:\s*box(?:es)?)?/iu',
+            ' ',
+            $normalized
+        ) ?? $normalized;
+
+        // Remove empty parentheses left over after stripping dimensions (e.g., "(8x7.5\")").
+        $normalized = preg_replace('/\(\s*\)/', ' ', $normalized) ?? $normalized;
+
+        // Strip serving hints (e.g., "good for 4-6 pax", "serves 4", "4-6 persons").
+        $normalized = preg_replace(
+            '/\b(?:serves|good\s+for)\s+\d+(?:\s*[-–to]+\s*\d+)?(?:\s*(?:pax|persons?|people))?\b/iu',
+            ' ',
+            $normalized
+        ) ?? $normalized;
+
+        $normalized = preg_replace(
+            '/\b\d+(?:\s*[-–to]+\s*\d+)?\s*(?:pax|persons?|people)\b/iu',
+            ' ',
+            $normalized
+        ) ?? $normalized;
+
+        if (!preg_match_all(
+            '/\b(' . self::PRODUCT_SIZES . ')\b/i',
+            $normalized,
+            $sizeMatches,
+            PREG_OFFSET_CAPTURE
+        )) {
+            return [];
         }
 
-        // Format: Moyenne Number of boxes 1
-        if (empty($items)) {
-            preg_match_all(
-                '/\b(Moyenne|Grande|Petite)\b\s*(?:Number\s+of\s+boxes\s*:?\s*)?(\d+)\b/i',
-                $sizes,
-                $matches,
-                PREG_SET_ORDER
-            );
+        $items = [];
+        $cursor = 0;
+        $matchCount = count($sizeMatches[0]);
+        $wordPattern = implode('|', array_keys(self::NUMBER_WORDS));
 
-            foreach ($matches as $match) {
-                $items[] = [
-                    'size' => ucfirst(strtolower($match[1])),
-                    'quantity' => (int) $match[2],
-                    'delivery_date' => null,
-                    'dedication' => null,
-                ];
+        for ($i = 0; $i < $matchCount; $i++) {
+            [$rawSize, $pos] = $sizeMatches[0][$i];
+            $endPos = $pos + strlen($rawSize);
+            $nextStart = $sizeMatches[0][$i + 1][1] ?? strlen($normalized);
+
+            $before = substr($normalized, $cursor, $pos - $cursor);
+            $after = substr($normalized, $endPos, $nextStart - $endPos);
+
+            $quantity = null;
+            $hasExplicitQty = false;
+
+            // Format: 2 Moyenne, 2x Moyenne, 2 boxes of Moyenne, Two Moyenne, 2 - Moyenne
+            if (preg_match(
+                '/(?:^|[\s,(;&+]|\band\s+)(\d+)(?!\s*(?:st|nd|rd|th)\b)\s*(?:x|×|\*|pcs?\.?|pieces?|box(?:es)?)?\s*(?:of\s+|[-–:]\s*)?$/iu',
+                $before,
+                $qtyMatch
+            )) {
+                $qty = (int) $qtyMatch[1];
+                if ($qty > 0) {
+                    $quantity = $qty;
+                    $hasExplicitQty = true;
+                }
+            } elseif (preg_match(
+                '/(?:^|[\s,(;&+]|\band\s+)(' . $wordPattern . ')\s*(?:pcs?\.?|pieces?|box(?:es)?)?\s*(?:of\s+)?$/iu',
+                $before,
+                $qtyMatch
+            )) {
+                $quantity = self::NUMBER_WORDS[strtolower($qtyMatch[1])];
+                $hasExplicitQty = true;
             }
-        }
 
-        // Format: Moyenne (without an explicit quantity)
-        if (empty($items) && preg_match('/\b(Moyenne|Grande|Petite)\b/i', $sizes, $match)) {
+            $cursor = $endPos;
+
+            // Format: Moyenne 2, Moyenne x 2, Moyenne (2), Moyenne - 2 boxes, Moyenne Number of boxes 1
+            if (!$hasExplicitQty && preg_match(
+                '/^\s*(?:box(?:es)?\s*)?(?:number\s+of\s+box(?:es)?\s*:?\s*|no\.?\s+of\s+box(?:es)?\s*:?\s*|qty\s*:?\s*|quantity\s*:?\s*|x|×|\*|:|-|–|\()?[\s]*(\d+)(?!\s*(?:st|nd|rd|th)\b)(?:\s*(?:x|×|pcs?\.?|pieces?|box(?:es)?))?\s*\)?/iu',
+                $after,
+                $qtyMatch,
+                PREG_OFFSET_CAPTURE
+            )) {
+                $qty = (int) $qtyMatch[1][0];
+                if ($qty > 0) {
+                    $quantity = $qty;
+                    $hasExplicitQty = true;
+                    // Advance past the consumed trailing quantity so the next item cannot reuse it.
+                    $cursor = $endPos + strlen($qtyMatch[0][0]);
+                }
+            }
+
             $items[] = [
-                'size' => ucfirst(strtolower($match[1])),
-                'quantity' => 1,
+                'size' => ucfirst(strtolower($rawSize)),
+                'quantity' => $quantity ?? 1,
+                'has_explicit_quantity' => $hasExplicitQty,
                 'delivery_date' => null,
                 'dedication' => null,
             ];
         }
 
-        return $items;
+        // Apply separate "Number of boxes" field when there is a single item without an explicit quantity.
+        $parsedBoxCount = $this->parseQuantityValue($numberOfBoxes);
+
+        if ($parsedBoxCount !== null && count($items) === 1 && !$items[0]['has_explicit_quantity']) {
+            $items[0]['quantity'] = $parsedBoxCount;
+            $items[0]['has_explicit_quantity'] = true;
+        }
+
+        return array_map(function ($item) {
+            unset($item['has_explicit_quantity']);
+
+            return $item;
+        }, $items);
     }
 
-
-    
-    
-    
-
-    
-    private function parseProductDates(?string $dateText, array $items): array
+    private function parseQuantityValue(?string $value): ?int
     {
-        if (!$dateText) {
-            return $items;
+        if (!$value) {
+            return null;
         }
 
-        if (count($items) === 1) {
-            preg_match(
-                '/\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b/i',
-                $dateText,
-                $match
-            );
+        if (preg_match('/\b(\d+)\b/', $value, $match)) {
+            $qty = (int) $match[1];
 
-            if (!empty($match[0])) {
-                $items[0]['delivery_date'] = $this->formatDate($match[0]);
-            }
-
-            return $items;
+            return $qty > 0 ? $qty : null;
         }
 
-        $months = 'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec';
+        $wordPattern = implode('|', array_keys(self::NUMBER_WORDS));
+
+        if (preg_match('/\b(' . $wordPattern . ')\b/i', $value, $match)) {
+            return self::NUMBER_WORDS[strtolower($match[1])];
+        }
+
+        return null;
+    }
+
+    private function combineDateAndTimeText(?string $dateText, ?string $timeText): ?string
+    {
+        if (!$dateText && !$timeText) {
+            return null;
+        }
+
+        if ($dateText && !$timeText) {
+            return $dateText;
+        }
+
+        if (!$dateText && $timeText) {
+            return $timeText;
+        }
+
+        return $dateText . ' ' . $timeText;
+    }
+
+    private function parseProductDates(?string $dateText, array $items, ?string $separateTimeText = null): array
+    {
+        if (!$dateText || empty($items)) {
+            return $items;
+        }
 
         $datePattern = '(?:'
-            . '\b(?:' . $months . ')\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b'
-            . '|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:' . $months . ')\.?(?:,?\s+\d{4})?\b'
+            . '\b(?:' . self::MONTHS_PATTERN . ')\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4}|\s*,\s*\d{2})?\b'
+            . '|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:' . self::MONTHS_PATTERN . ')\.?(?:,?\s*\d{4}|\s*,\s*\d{2})?\b'
             . '|\b\d{4}-\d{1,2}-\d{1,2}\b'
             . '|\b\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}\b'
             . ')';
@@ -208,25 +471,47 @@ class OrderFormParserService
             return $items;
         }
 
-        $explicitDates = [];
+        $defaultTime = $this->parseTime($separateTimeText) ?? $this->parseTime($dateText);
 
-        // Find product-specific assignments before each date.
-        foreach ($matches[0] as [$date, $position]) {
+        if (count($items) === 1) {
+            $formattedDate = $this->formatDate($matches[0][0][0]);
+
+            if ($formattedDate) {
+                $items[0]['delivery_date'] = $this->attachTime($formattedDate, $defaultTime);
+            }
+
+            return $items;
+        }
+
+        $explicitDates = [];
+        $explicitTimes = [];
+        $fallbackTime = $this->parseTime($separateTimeText);
+
+        // Find product-specific assignments before each date (e.g., "Moyenne is Dec 24").
+        foreach ($matches[0] as $matchIndex => [$date, $position]) {
             $beforeDate = substr($dateText, 0, $position);
+            $nextPosition = $matches[0][$matchIndex + 1][1] ?? strlen($dateText);
+            $afterDate = substr(
+                $dateText,
+                $position + strlen($date),
+                $nextPosition - ($position + strlen($date))
+            );
+            $segmentTime = $this->parseTime($afterDate) ?? $fallbackTime;
 
             foreach ($items as $index => $item) {
                 $product = preg_quote($item['size'], '/');
 
                 if (preg_match(
-                    '/\b' . $product . '\s+(?:is|are|will be)\s*$/i',
+                    '/\b' . $product . '\s+(?:is|are|will\s+be|:|-|–)\s*$/iu',
                     $beforeDate
                 )) {
                     $explicitDates[$index] = $this->formatDate($date);
+                    $explicitTimes[$index] = $segmentTime;
                 }
             }
         }
 
-        // Apply general date assignments.
+        // Apply general date assignments (e.g., "Dec 24 for Moyenne").
         foreach ($matches[0] as $index => [$date, $position]) {
             $nextPosition = $matches[0][$index + 1][1] ?? strlen($dateText);
 
@@ -242,6 +527,8 @@ class OrderFormParserService
                 continue;
             }
 
+            $segmentTime = $this->parseTime($segment) ?? $fallbackTime;
+
             foreach ($items as $itemIndex => $item) {
                 $product = preg_quote($item['size'], '/');
 
@@ -252,7 +539,10 @@ class OrderFormParserService
                         $explicitDates[$itemIndex] === $formattedDate
                     )
                 ) {
-                    $items[$itemIndex]['delivery_date'] = $formattedDate;
+                    $items[$itemIndex]['delivery_date'] = $this->attachTime(
+                        $formattedDate,
+                        $segmentTime
+                    );
                 }
             }
         }
@@ -260,84 +550,147 @@ class OrderFormParserService
         // Explicit assignments always take priority.
         foreach ($explicitDates as $index => $date) {
             if ($date) {
-                $items[$index]['delivery_date'] = $date;
+                $items[$index]['delivery_date'] = $this->attachTime(
+                    $date,
+                    $explicitTimes[$index] ?? $fallbackTime
+                );
+            }
+        }
+
+        // If a single date was provided without naming specific products, apply it to all items.
+        if (count($matches[0]) === 1) {
+            $formattedDate = $this->formatDate($matches[0][0][0]);
+
+            if ($formattedDate) {
+                $value = $this->attachTime($formattedDate, $defaultTime);
+
+                foreach ($items as $index => $item) {
+                    if (empty($item['delivery_date'])) {
+                        $items[$index]['delivery_date'] = $value;
+                    }
+                }
             }
         }
 
         return $items;
     }
 
+    private function attachTime(string $date, ?string $time): string
+    {
+        return $time ? $date . 'T' . $time : $date;
+    }
 
+    private function parseTime(?string $text): ?string
+    {
+        if (!$text) {
+            return null;
+        }
 
+        // Named midday/midnight shorthand (e.g., "12nn", "12 noon", "12mn", "12 midnight").
+        if (preg_match('/(?<![\d\/:-])(\d{1,2})\s*(?:nn|noon)\b/i', $text, $match) && (int) $match[1] === 12) {
+            return '12:00';
+        }
 
+        if (preg_match('/(?<![\d\/:-])(\d{1,2})\s*(?:mn|midnight)\b/i', $text, $match) && (int) $match[1] === 12) {
+            return '00:00';
+        }
 
+        // 12-hour format with AM/PM (supports ranges like "4-6pm" -> start time 16:00).
+        if (preg_match(
+            '/(?<![\d\/:-])(\d{1,2})(?:[:.](\d{2}))?\s*(?:[-–]\s*\d{1,2}(?:[:.]\d{2})?\s*)?(a\.?m\.?|p\.?m\.?)(?![a-zA-Z0-9])/i',
+            $text,
+            $match
+        )) {
+            $hour = (int) $match[1];
+            $minute = isset($match[2]) && $match[2] !== '' ? (int) $match[2] : 0;
+            $meridian = strtolower(str_replace('.', '', $match[3]));
 
-   
+            if ($hour < 1 || $hour > 12 || $minute < 0 || $minute > 59) {
+                return null;
+            }
+
+            if ($meridian === 'pm' && $hour < 12) {
+                $hour += 12;
+            } elseif ($meridian === 'am' && $hour === 12) {
+                $hour = 0;
+            }
+
+            return sprintf('%02d:%02d', $hour, $minute);
+        }
+
+        // 24-hour format (e.g., "16:00", "09:30").
+        if (preg_match('/(?<![\d\/:-])([01]?\d|2[0-3]):([0-5]\d)(?![\d\/:-])/', $text, $match)) {
+            return sprintf('%02d:%02d', (int) $match[1], (int) $match[2]);
+        }
+
+        return null;
+    }
+
     private function parseProductDedications(?string $dedicationText, array $items): array
     {
         if (!$dedicationText || empty($items)) {
             return $items;
         }
 
-        // If there is only one product, assign the entire dedication.
-        if (count($items) === 1 && !preg_match('/\bfor\s+(?:the\s+)?/i', $dedicationText)) {
-            $items[0]['dedication'] = trim($dedicationText);
+        $dedicationText = trim($dedicationText);
+        $assignedAny = false;
 
-            return $items;
-        }
-
-        preg_match_all(
+        if (preg_match_all(
             '/(?:^|\s)for\s+(?:the\s+)?(.+?)(?=\s+for\s+(?:the\s+)?|$)/i',
-            trim($dedicationText),
+            $dedicationText,
             $clauses
-        );
+        )) {
+            foreach ($clauses[1] as $clause) {
+                $mentionedProducts = [];
+                $lastProductPosition = -1;
 
-        foreach ($clauses[1] as $clause) {
-            $mentionedProducts = [];
-            $lastProductPosition = -1;
+                foreach ($items as $index => $item) {
+                    $product = preg_quote($item['size'], '/');
 
-            foreach ($items as $index => $item) {
-                $product = preg_quote($item['size'], '/');
+                    if (preg_match(
+                        '/\b' . $product . '\b/i',
+                        $clause,
+                        $match,
+                        PREG_OFFSET_CAPTURE
+                    )) {
+                        $mentionedProducts[] = $index;
 
-                if (preg_match(
-                    '/\b' . $product . '\b/i',
-                    $clause,
-                    $match,
-                    PREG_OFFSET_CAPTURE
-                )) {
-                    $mentionedProducts[] = $index;
+                        $lastProductPosition = max(
+                            $lastProductPosition,
+                            $match[0][1] + strlen($match[0][0])
+                        );
+                    }
+                }
 
-                    $lastProductPosition = max(
-                        $lastProductPosition,
-                        $match[0][1] + strlen($match[0][0])
-                    );
+                if (!$mentionedProducts || $lastProductPosition < 0) {
+                    continue;
+                }
+
+                $dedication = trim(
+                    substr($clause, $lastProductPosition),
+                    " \t\n\r\0\x0B:,-"
+                );
+
+                if ($dedication === '') {
+                    continue;
+                }
+
+                foreach ($mentionedProducts as $index) {
+                    $items[$index]['dedication'] = $dedication;
+                    $assignedAny = true;
                 }
             }
+        }
 
-            if (!$mentionedProducts || $lastProductPosition < 0) {
-                continue;
-            }
-
-            $dedication = trim(
-                substr($clause, $lastProductPosition),
-                " \t\n\r\0\x0B:,-"
-            );
-
-            if ($dedication === '') {
-                continue;
-            }
-
-            foreach ($mentionedProducts as $index) {
-                $items[$index]['dedication'] = $dedication;
-            }
+        // For a single product, if no product-specific "for <size>" clause matched,
+        // assign the entire dedication (even if it contains the word "for", e.g., "Thank you for everything!").
+        if (count($items) === 1 && !$assignedAny) {
+            $items[0]['dedication'] = $dedicationText;
         }
 
         return $items;
     }
 
-
-    
-    
     private function formatDate(?string $date): ?string
     {
         if (!$date) {
@@ -345,23 +698,37 @@ class OrderFormParserService
         }
 
         $date = trim(strtolower($date));
-        $date = preg_replace('/(\d+)(st|nd|rd|th)\b/', '$1', $date);
+        $date = preg_replace('/(\d+)(st|nd|rd|th)\b/', '$1', $date) ?? $date;
+        $date = preg_replace('/\bof\b/', ' ', $date) ?? $date;
+        $date = preg_replace('/\bsept\.?\b/', 'sep', $date) ?? $date;
         $date = str_replace('.', '', $date);
+        $date = preg_replace('/\s*,\s*/', ', ', $date) ?? $date;
+        $date = preg_replace('/\s+/', ' ', trim($date)) ?? $date;
 
         $formats = [
             'F j Y',
             'F j, Y',
             'M j Y',
             'M j, Y',
+            'F j, y',
+            'M j, y',
             'j F Y',
+            'j F, Y',
             'j M Y',
+            'j M, Y',
             'Y-m-d',
             'm/d/Y',
             'n/j/Y',
             'd/m/Y',
             'j/n/Y',
+            'm/d/y',
+            'n/j/y',
+            'd/m/y',
+            'j/n/y',
             'm-d-Y',
             'd-m-Y',
+            'm-d-y',
+            'd-m-y',
             'F j',
             'M j',
             'j F',
@@ -369,7 +736,7 @@ class OrderFormParserService
         ];
 
         foreach ($formats as $format) {
-            $hasYear = str_contains($format, 'Y');
+            $hasYear = str_contains($format, 'Y') || str_contains($format, 'y');
             $input = $hasYear ? $date : $date . ' ' . now()->year;
             $parseFormat = $hasYear ? '!' . $format : '!' . $format . ' Y';
 
@@ -404,27 +771,67 @@ class OrderFormParserService
         return null;
     }
 
+    private function parseDeliveryMethod(
+        ?string $details,
+        ?string $pickupLocation = null,
+        ?string $deliveryAddress = null,
+        ?string $deliveryDateText = null
+    ): string {
+        $detailsLower = strtolower($details ?? '');
 
+        if ($detailsLower !== '') {
+            if ($this->isCustomerBookedText($detailsLower)) {
+                return 'customer_booked';
+            }
 
-    private function parseDeliveryMethod(?string $details): string
-    {
-        $details = strtolower($details ?? '');
+            if ($this->isPickupText($detailsLower)) {
+                return 'pickup';
+            }
 
-        if (preg_match('/customer\s+(will\s+)?book/', $details)) {
+            if ($this->isStaffBookedText($detailsLower)) {
+                return 'staff_booked';
+            }
+        }
+
+        // Check date/pickup text for explicit booking/pickup instructions when no "Delivery via" is given.
+        $secondaryHints = strtolower(trim(($pickupLocation ?? '') . ' ' . ($deliveryDateText ?? '')));
+
+        if ($secondaryHints !== '' && $this->isCustomerBookedText($secondaryHints)) {
             return 'customer_booked';
         }
 
-        if (preg_match('/(you\s+book|we\s+book|staff\s+book)/', $details)) {
-            return 'staff_booked';
+        if ($deliveryDateText && !$deliveryAddress && $this->isPickupText(strtolower($deliveryDateText))) {
+            return 'pickup';
         }
 
-        if (preg_match('/\b(pick\s*up|pickup)\b/', $details)) {
+        // A pickup pin without a delivery address or delivery courier instruction indicates pickup.
+        if ($pickupLocation && !$deliveryAddress) {
             return 'pickup';
         }
 
         return 'staff_booked';
     }
 
+    private function isCustomerBookedText(string $text): bool
+    {
+        return (bool) preg_match(
+            '/\b(customer\s+(?:will\s+|to\s+)?book(?:ing)?|client\s+(?:will\s+)?book(?:ing)?|buyer\s+(?:will\s+)?book(?:ing)?|i(?:\s*\'?\s*ll|\s+will)\s+book|will\s+book\s+(?:my\s+)?own|self[\s-]*book(?:ed|ing)?|own\s+(?:courier|booking|rider|lalamove|grab)|book\s+(?:my\s+)?own)\b/i',
+            $text
+        );
+    }
+
+    private function isStaffBookedText(string $text): bool
+    {
+        return (bool) preg_match(
+            '/\b(you\s+book|we\s+book|staff\s+book(?:ed|ing)?|seller\s+book(?:ed|ing)?|store\s+book(?:ed|ing)?|please\s+book|pls\.?\s+book|paki[\s-]*book|pa[\s-]*book)\b/i',
+            $text
+        );
+    }
+
+    private function isPickupText(string $text): bool
+    {
+        return (bool) preg_match('/\b(pick[\s-]*up|self[\s-]*pick[\s-]*up)\b/i', $text);
+    }
 
     private function parseDeliveryMonths(?string $dateText): array
     {
@@ -433,18 +840,29 @@ class OrderFormParserService
         }
 
         $months = [
+            'january' => 'January',
             'jan' => 'January',
+            'february' => 'February',
             'feb' => 'February',
+            'march' => 'March',
             'mar' => 'March',
+            'april' => 'April',
             'apr' => 'April',
             'may' => 'May',
+            'june' => 'June',
             'jun' => 'June',
+            'july' => 'July',
             'jul' => 'July',
+            'august' => 'August',
             'aug' => 'August',
-            'sep' => 'September',
+            'september' => 'September',
             'sept' => 'September',
+            'sep' => 'September',
+            'october' => 'October',
             'oct' => 'October',
+            'november' => 'November',
             'nov' => 'November',
+            'december' => 'December',
             'dec' => 'December',
         ];
 
@@ -459,5 +877,4 @@ class OrderFormParserService
             $matches[1]
         )));
     }
-
 }
