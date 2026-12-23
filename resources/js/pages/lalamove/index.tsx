@@ -37,6 +37,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { route } from "ziggy-js";
 import CustomerDetail from "./components/customer-detail";
 import EditLalamoveRider from "./components/edit-rider";
+import PrepFlow from "./components/prep-flow";
 
 type ProductCount = {
     product_id: number;
@@ -112,6 +113,7 @@ const LalamovePage: React.FC<Props> = ({
     const [selectedDate, setSelectedDate] = useState<string>(date.slice(0, 10));
     const [stockInputs, setStockInputs] = useState<Record<number, number>>({});
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+    const [selectedTime, setSelectedTime] = useState<string | null>(null);
 
     useEffect(() => {
         setSearch(initialSearch);
@@ -119,6 +121,7 @@ const LalamovePage: React.FC<Props> = ({
 
     useEffect(() => {
         setSelectedDate(date.slice(0, 10));
+        setSelectedTime(null);
     }, [date]);
 
     useEffect(() => {
@@ -206,14 +209,17 @@ const LalamovePage: React.FC<Props> = ({
     }, [productCounts, orders.data]);
 
     const filteredOrders = useMemo(() => {
-        if (statusFilter === "all") return orders.data;
-        if (statusFilter === "urgent") {
-            return orders.data.filter(
-                (o) => o.is_urgent && o.status !== "completed",
-            );
-        }
-        return orders.data.filter((o) => o.status === statusFilter);
-    }, [orders.data, statusFilter]);
+        return orders.data.filter((o) => {
+            if (selectedTime && (o.delivery_time?.trim() || "No time") !== selectedTime) {
+                return false;
+            }
+            if (statusFilter === "all") return true;
+            if (statusFilter === "urgent") {
+                return o.is_urgent && o.status !== "completed";
+            }
+            return o.status === statusFilter;
+        });
+    }, [orders.data, statusFilter, selectedTime]);
 
     const formattedDate = new Date(`${selectedDate}T00:00:00`).toLocaleDateString(
         "en-US",
@@ -526,6 +532,15 @@ const LalamovePage: React.FC<Props> = ({
                     </section>
                 )}
 
+                {/* Prep Flow & Priority Timeline */}
+                <PrepFlow
+                    orders={orders.data}
+                    readyStockByProduct={readyStockByProduct}
+                    selectedTime={selectedTime}
+                    onSelectTime={setSelectedTime}
+                    isFilteredBySearch={Boolean(initialSearch.trim())}
+                />
+
                 {/* Orders Table Card */}
                 <Card className="overflow-hidden bg-card shadow-sm">
                     <CardHeader className="space-y-4 border-b pb-4">
@@ -607,6 +622,17 @@ const LalamovePage: React.FC<Props> = ({
                                         )}
                                 </Button>
                             ))}
+                            {selectedTime && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedTime(null)}
+                                    className="ml-1 inline-flex h-7 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/20"
+                                >
+                                    <Clock className="h-3 w-3" />
+                                    {selectedTime}
+                                    <X className="h-3 w-3" />
+                                </button>
+                            )}
                         </div>
                     </CardHeader>
 
