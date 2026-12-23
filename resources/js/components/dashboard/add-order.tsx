@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MinusIcon, PackageIcon, PlusIcon, Trash2Icon, UserIcon } from "lucide-react";
+import { ClipboardPasteIcon, Loader2Icon, MinusIcon, PackageIcon, PlusIcon, Trash2Icon, UserIcon } from "lucide-react";
 import { useForm } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { ProductProps } from "@/types/product";
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxGroup, ComboboxInput, ComboboxItem } from "../ui/combobox";
 import { Checkbox } from "../ui/checkbox";
+import { Textarea } from "../ui/textarea";
 
 interface OrderItem {
     product_id: number | null;
@@ -318,6 +319,83 @@ export default function AddOrder({
         });
     };
 
+    const [orderMessage, setOrderMessage] = useState("");
+    const [parsing, setParsing] = useState(false);
+
+    const handleParseMessage = async () => {
+        if (!orderMessage.trim()) {
+            toast.error("Please paste the customer's order message.");
+            return;
+        }
+
+        setParsing(true);
+
+        try {
+            const { data: parsed } = await axios.post<ParsedOrderJson>(
+                "/api/orders/parse",
+                { text: orderMessage },
+            );
+
+            const customerName = parsed.customer?.name ?? "";
+            const contactNumber = parsed.customer?.contact_number ?? "";
+
+            const matchedCustomer = customers.find(
+                (customer) =>
+                    (contactNumber &&
+                        String(customer.phone ?? "") === contactNumber) ||
+                    (customerName &&
+                        String(customer.name ?? "").toLowerCase() ===
+                            customerName.toLowerCase()),
+            );
+
+            const bookingType = mapBookingType(parsed.delivery_method);
+
+            const parsedItems: OrderItem[] = parsed.orders?.length
+                ? parsed.orders.map((order) => ({
+                    product_id: findProductId(order.product_name, products),
+                    quantity:
+                        order.quantity && order.quantity > 0
+                            ? order.quantity
+                            : 1,
+                    delivery_date: formatDeliveryDate(order.delivery_date),
+                    booking_type: bookingType,
+                    delivery_address: order.delivery_address ?? "",
+                    memo: order.dedication ?? "",
+                }))
+                : [
+                    {
+                        product_id: null,
+                        quantity: 1,
+                        delivery_date: "",
+                        booking_type: bookingType,
+                        delivery_address: "",
+                        memo: "",
+                    },
+                ];
+
+            setData({
+                ...data,
+                name: matchedCustomer?.name ?? customerName,
+                username: matchedCustomer?.username ?? "",
+                phone: matchedCustomer?.phone ?? contactNumber,
+                address: matchedCustomer?.address ?? "",
+                source: matchedCustomer?.source ?? "Facebook",
+                items: parsedItems,
+            });
+
+            setFiltered([]);
+            setCopyAddress(parsedItems.map(() => false));
+
+            toast.success("Order details populated successfully!");
+        } catch (error) {
+            toast.error(
+                "Unable to parse order message. Please check the message and try again.",
+            );
+        } finally {
+            setParsing(false);
+        }
+    };
+
     return (
         <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
         {!hideTrigger && (
@@ -336,8 +414,44 @@ export default function AddOrder({
             </AlertDialogHeader>
 
             <form onSubmit={handleSubmit} className="space-y-6">
+                {/* ORDER MESSAGE PARSER */}
+                <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                        <ClipboardPasteIcon className="h-4 w-4" />
+                        <span>Paste Order Message</span>
+                    </div>
+
+                    <Textarea
+                        value={orderMessage}
+                        onChange={(e) => setOrderMessage(e.target.value)}
+                        placeholder="Paste the customer's order message here..."
+                        rows={5}
+                        className="resize-y"
+                    />
+
+                    <div className="flex justify-end">
+                        <Button
+                            type="button"
+                            onClick={handleParseMessage}
+                            disabled={parsing || !orderMessage.trim()}
+                        >
+                            {parsing ? (
+                                <>
+                                    <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
+                                    Parsing...
+                                </>
+                            ) : (
+                                <>
+                                    <ClipboardPasteIcon className="mr-2 h-4 w-4" />
+                                    Parse Message
+                                </>
+                            )}
+                        </Button>
+                    </div>
+                </div>
                 {/* CUSTOMER DETAILS */}
                 <div className="rounded-xl border bg-muted/20 p-4 space-y-4">
+                
                     <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
                         <UserIcon className="h-4 w-4" />
                         <span>Customer Details</span>

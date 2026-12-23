@@ -3,6 +3,7 @@
 use App\Http\Controllers\AIAssistantController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\API\SearchCustomerController;
+use App\Http\Controllers\OrderFormParserController;
 use App\Http\Controllers\ProductController;
 use App\Models\Customer;
 use App\Models\Product;
@@ -20,6 +21,9 @@ Route::name('api.')->group(function () {
     Route::get('/customers', function () {
         return Customer::get();
     });
+
+
+    Route::post('/orders/parse', OrderFormParserController::class);
 
 
     /*
