@@ -916,7 +916,7 @@ const PrepFlow: React.FC<Props> = ({
                                             >
                                                 <div>{slot.totalBoxes}</div>
                                                 <div className="text-[10px] font-normal text-muted-foreground">
-                                                    {slot.cumulativeBoxes} cum.
+                                                    {slot.cumulativeBoxes} box.
                                                 </div>
                                             </TableCell>
                                         ))}
