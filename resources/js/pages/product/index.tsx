@@ -85,13 +85,13 @@ const ProductsPage: React.FC<Props> = ({ products }) => {
 
                 {/* 3 Subtle KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <Card className="border-t-4 border-t-indigo-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-walnut bg-card shadow-sm">
                         <CardContent className="p-5 space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Total Products
                                 </span>
-                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-500">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-walnut/10 text-walnut">
                                     <Package className="h-4 w-4" />
                                 </div>
                             </div>
@@ -104,17 +104,17 @@ const ProductsPage: React.FC<Props> = ({ products }) => {
                         </CardContent>
                     </Card>
 
-                    <Card className="border-t-4 border-t-emerald-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-roast bg-card shadow-sm">
                         <CardContent className="p-5 space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Average Price
                                 </span>
-                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-roast/10 text-roast">
                                     <PhilippinePeso className="h-4 w-4" />
                                 </div>
                             </div>
-                            <div className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">
+                            <div className="text-3xl font-bold text-roast dark:text-[#e6cfbc]">
                                 ₱
                                 {stats.avgPrice.toLocaleString(undefined, {
                                     minimumFractionDigits: 2,
@@ -127,17 +127,17 @@ const ProductsPage: React.FC<Props> = ({ products }) => {
                         </CardContent>
                     </Card>
 
-                    <Card className="border-t-4 border-t-sky-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-cinnamon bg-card shadow-sm">
                         <CardContent className="p-5 space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Price Range
                                 </span>
-                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cinnamon/10 text-cinnamon">
                                     <Tags className="h-4 w-4" />
                                 </div>
                             </div>
-                            <div className="text-2xl font-bold text-sky-600 dark:text-sky-400">
+                            <div className="text-2xl font-bold text-cinnamon dark:text-[#e6bf9f]">
                                 ₱{stats.minPrice.toLocaleString()} &ndash; ₱
                                 {stats.maxPrice.toLocaleString()}
                             </div>
@@ -221,7 +221,7 @@ const ProductsPage: React.FC<Props> = ({ products }) => {
                                             <TableCell className="max-w-md whitespace-normal text-sm text-muted-foreground">
                                                 {item.description || "—"}
                                             </TableCell>
-                                            <TableCell className="text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                                            <TableCell className="text-right font-semibold text-roast dark:text-[#e6cfbc]">
                                                 ₱
                                                 {Number(
                                                     item.price,

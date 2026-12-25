@@ -567,7 +567,7 @@ export default function Index({
                                                                             >
                                                                                 <div className="flex items-center justify-between gap-2">
                                                                                     <div className="flex items-center gap-2 font-medium">
-                                                                                        <Package className="h-4 w-4 shrink-0 text-emerald-500" />
+                                                                                        <Package className="h-4 w-4 shrink-0 text-cinnamon" />
                                                                                         <span>
                                                                                             {order.product_name ||
                                                                                                 'Unspecified product'}
@@ -604,7 +604,7 @@ export default function Index({
 
                                                                                 {order.dedication && (
                                                                                     <div className="flex items-start gap-2 text-xs text-muted-foreground">
-                                                                                        <MessageSquareHeart className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pink-500" />
+                                                                                        <MessageSquareHeart className="mt-0.5 h-3.5 w-3.5 shrink-0 text-caramel" />
                                                                                         <span className="italic">
                                                                                             &ldquo;
                                                                                             {
@@ -629,7 +629,7 @@ export default function Index({
                                                                         parsedOrder,
                                                                     )
                                                                 }
-                                                                className="bg-emerald-600 text-white hover:bg-emerald-500"
+                                                                className="bg-roast text-ivory hover:bg-espresso"
                                                             >
                                                                 <PlusCircle className="mr-1.5 h-4 w-4" />
                                                                 Create Order

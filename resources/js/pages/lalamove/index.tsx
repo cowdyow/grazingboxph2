@@ -19,6 +19,7 @@ import { OrderItemTypes } from "@/types/order_items";
 import { Head, Link, router } from "@inertiajs/react";
 import {
     AlertTriangle,
+    ArrowUp,
     CalendarIcon,
     ChevronLeft,
     ChevronRight,
@@ -26,16 +27,19 @@ import {
     ExternalLink,
     MapPin,
     Minus,
+    Package,
     PackageCheck,
     PhilippinePeso,
     Plus,
     Search,
     StickyNote,
+    Users,
     X,
 } from "lucide-react";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { route } from "ziggy-js";
 import CustomerDetail from "./components/customer-detail";
+import EditOrderItem from "./components/edit-order-item";
 import EditLalamoveRider from "./components/edit-rider";
 import PrepFlow from "./components/prep-flow";
 
@@ -45,6 +49,8 @@ type ProductCount = {
     total_quantity: number;
     completed_quantity: number;
     ready_quantity: number;
+    reserved_quantity: number;
+    available_quantity: number;
 };
 
 type Props = {
@@ -72,26 +78,33 @@ const statusMap: Record<string, { label: string; className: string }> = {
     pending: {
         label: "Not Yet Started",
         className:
-            "bg-zinc-100 text-zinc-800 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700",
+            "bg-oat text-[#5c4335] border-[#d6c3a8] dark:bg-[#3a2a22] dark:text-[#e6d5bc] dark:border-[#5e4437]",
     },
     "in-progress": {
         label: "Preparing",
         className:
-            "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40",
+            "bg-[#f5e4cd] text-[#6e3e14] border-[#d9aa79] dark:bg-caramel/25 dark:text-[#efc492] dark:border-caramel/45",
     },
     ready: {
         label: "Ready",
         className:
-            "bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/40",
+            "bg-[#efe0d3] text-[#5a2f1a] border-[#c99d80] dark:bg-cinnamon/25 dark:text-[#e6bf9f] dark:border-cinnamon/45",
     },
     completed: {
         label: "Completed",
         className:
-            "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40",
+            "bg-[#e6d8cc] text-espresso border-[#b89c8a] dark:bg-roast/50 dark:text-[#e3cfc0] dark:border-walnut/60",
     },
 };
 
-type StatusFilter = "all" | "urgent" | "pending" | "in-progress" | "ready" | "completed";
+type StatusFilter =
+    | "active"
+    | "all"
+    | "urgent"
+    | "pending"
+    | "in-progress"
+    | "ready"
+    | "completed";
 
 function shiftDate(dateStr: string, days: number): string {
     const d = new Date(`${dateStr}T00:00:00`);
@@ -112,8 +125,39 @@ const LalamovePage: React.FC<Props> = ({
     const [search, setSearch] = useState(initialSearch);
     const [selectedDate, setSelectedDate] = useState<string>(date.slice(0, 10));
     const [stockInputs, setStockInputs] = useState<Record<number, number>>({});
-    const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
+    const [showFloatingStock, setShowFloatingStock] = useState(false);
+    const [floatingStockMinimized, setFloatingStockMinimized] = useState(false);
+    const stockSectionRef = useRef<HTMLElement | null>(null);
+
+    useEffect(() => {
+        const el = stockSectionRef.current;
+        if (!el || productCounts.length === 0) {
+            setShowFloatingStock(false);
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                // Show floating card only once user has scrolled past the stock section
+                setShowFloatingStock(
+                    !entry.isIntersecting && entry.boundingClientRect.bottom < 0,
+                );
+            },
+            { threshold: 0 },
+        );
+
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [productCounts.length]);
+
+    const scrollToStock = () => {
+        stockSectionRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+        });
+    };
 
     useEffect(() => {
         setSearch(initialSearch);
@@ -175,6 +219,21 @@ const LalamovePage: React.FC<Props> = ({
         [productCounts, stockInputs],
     );
 
+    const availableStockByProduct = useMemo(
+        () =>
+            Object.fromEntries(
+                productCounts.map((p) => [
+                    p.product_id,
+                    Math.max(
+                        0,
+                        Number(p.ready_quantity ?? 0) -
+                            Number(p.reserved_quantity ?? 0),
+                    ),
+                ]),
+            ),
+        [productCounts],
+    );
+
     const handleSearch = (value = search) => {
         router.get(
             route("lalamove.index"),
@@ -204,8 +263,11 @@ const LalamovePage: React.FC<Props> = ({
         const urgentPending = orders.data.filter(
             (o) => o.is_urgent && o.status !== "completed",
         ).length;
+        const completedCount = orders.data.filter(
+            (o) => o.status === "completed",
+        ).length;
 
-        return { totalBoxes, completedBoxes, urgentPending };
+        return { totalBoxes, completedBoxes, urgentPending, completedCount };
     }, [productCounts, orders.data]);
 
     const filteredOrders = useMemo(() => {
@@ -213,6 +275,7 @@ const LalamovePage: React.FC<Props> = ({
             if (selectedTime && (o.delivery_time?.trim() || "No time") !== selectedTime) {
                 return false;
             }
+            if (statusFilter === "active") return o.status !== "completed";
             if (statusFilter === "all") return true;
             if (statusFilter === "urgent") {
                 return o.is_urgent && o.status !== "completed";
@@ -220,6 +283,60 @@ const LalamovePage: React.FC<Props> = ({
             return o.status === statusFilter;
         });
     }, [orders.data, statusFilter, selectedTime]);
+
+    const groupedOrders = useMemo(() => {
+        type CustomerGroup = {
+            key: string;
+            customer: OrderItemTypes["transaction"]["customer"];
+            items: OrderItemTypes[];
+            totalBoxes: number;
+            hasUrgent: boolean;
+            uniqueTimes: string[];
+        };
+
+        const groups: CustomerGroup[] = [];
+        const groupMap = new Map<string, CustomerGroup>();
+
+        for (const item of filteredOrders) {
+            const customer = item.transaction?.customer;
+            const key = customer?.id
+                ? `customer-${customer.id}`
+                : customer
+                  ? `name-${(customer.username || "").trim().toLowerCase()}|${(customer.name || "").trim().toLowerCase()}|${(customer.phone || "").trim()}`
+                  : `item-${item.id}`;
+
+            let group = groupMap.get(key);
+            if (!group) {
+                group = {
+                    key,
+                    customer,
+                    items: [],
+                    totalBoxes: 0,
+                    hasUrgent: false,
+                    uniqueTimes: [],
+                };
+                groupMap.set(key, group);
+                groups.push(group);
+            }
+
+            group.items.push(item);
+            group.totalBoxes += Number(item.quantity || 0);
+            if (item.is_urgent && item.status !== "completed") {
+                group.hasUrgent = true;
+            }
+            const time = item.delivery_time?.trim();
+            if (time && !group.uniqueTimes.includes(time)) {
+                group.uniqueTimes.push(time);
+            }
+        }
+
+        return groups;
+    }, [filteredOrders]);
+
+    const multiOrderCustomerCount = useMemo(
+        () => groupedOrders.filter((g) => g.items.length > 1).length,
+        [groupedOrders],
+    );
 
     const formattedDate = new Date(`${selectedDate}T00:00:00`).toLocaleDateString(
         "en-US",
@@ -246,7 +363,7 @@ const LalamovePage: React.FC<Props> = ({
                                 Daily Orders &amp; Fulfillment
                             </h1>
                             {totals.urgentPending > 0 && (
-                                <Badge className="bg-red-600 text-white hover:bg-red-600">
+                                <Badge className="bg-mahogany text-ivory hover:bg-mahogany">
                                     {totals.urgentPending} Urgent
                                 </Badge>
                             )}
@@ -319,12 +436,12 @@ const LalamovePage: React.FC<Props> = ({
                         </div>
 
                         {/* Daily Sales Pill */}
-                        <div className="flex items-center gap-2 rounded-xl border border-t-2 border-t-emerald-500 bg-card px-4 py-2">
+                        <div className="flex items-center gap-2 rounded-xl border border-t-2 border-t-roast bg-card px-4 py-2">
                             <div className="leading-tight">
                                 <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                                     Daily Sales
                                 </div>
-                                <div className="flex items-center text-base font-bold text-emerald-600 dark:text-emerald-400">
+                                <div className="flex items-center text-base font-bold text-roast dark:text-[#e6cfbc]">
                                     <PhilippinePeso className="h-4 w-4" />
                                     {dailySales}
                                 </div>
@@ -335,13 +452,16 @@ const LalamovePage: React.FC<Props> = ({
 
                 {/* Production & Ready Stock Section */}
                 {productCounts.length > 0 && (
-                    <section className="space-y-3">
+                    <section
+                        ref={stockSectionRef}
+                        className="space-y-3 scroll-mt-4"
+                    >
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 px-1">
                             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                                 Production &amp; Ready Stock
                             </h2>
                             <p className="text-xs text-muted-foreground">
-                                Ready Stock deducts automatically when an order is marked Completed.
+                                Ready orders reserve stock automatically. Stock deducts when an order is marked Completed.
                             </p>
                         </div>
 
@@ -356,6 +476,18 @@ const LalamovePage: React.FC<Props> = ({
                                     stockInputs[product.product_id] ??
                                     product.ready_quantity ??
                                     0;
+                                const reservedQty = Number(
+                                    product.reserved_quantity || 0,
+                                );
+                                const availableQty = Math.max(
+                                    0,
+                                    readyQty - reservedQty,
+                                );
+                                const overReservedBy = Math.max(
+                                    0,
+                                    reservedQty -
+                                        Number(product.ready_quantity || 0),
+                                );
                                 const toMake = Math.max(0, remaining - readyQty);
                                 const isDone = remaining === 0;
                                 const progressPct =
@@ -368,10 +500,10 @@ const LalamovePage: React.FC<Props> = ({
                                         key={product.product_id}
                                         className={`overflow-hidden border-t-4 bg-card shadow-sm transition-all ${
                                             isDone
-                                                ? "border-t-emerald-500"
+                                                ? "border-t-roast"
                                                 : readyQty > 0
-                                                  ? "border-t-sky-500"
-                                                  : "border-t-indigo-500"
+                                                  ? "border-t-cinnamon"
+                                                  : "border-t-caramel"
                                         }`}
                                     >
                                         <div className="p-4 space-y-3">
@@ -387,7 +519,7 @@ const LalamovePage: React.FC<Props> = ({
                                                     }
                                                     className={
                                                         isDone
-                                                            ? "bg-emerald-600 text-white"
+                                                            ? "bg-roast text-ivory"
                                                             : ""
                                                     }
                                                 >
@@ -399,8 +531,8 @@ const LalamovePage: React.FC<Props> = ({
                                                 <div
                                                     className={`h-full rounded-full transition-all ${
                                                         isDone
-                                                            ? "bg-emerald-500"
-                                                            : "bg-indigo-500"
+                                                            ? "bg-roast"
+                                                            : "bg-walnut"
                                                     }`}
                                                     style={{
                                                         width: `${progressPct}%`,
@@ -408,43 +540,75 @@ const LalamovePage: React.FC<Props> = ({
                                                 />
                                             </div>
 
-                                            <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 p-2.5 text-center">
-                                                <div>
-                                                    <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                                                        Remaining
+                                            <div className="space-y-2 rounded-xl bg-muted/40 p-2.5 text-center">
+                                                <div className="grid grid-cols-3 gap-2">
+                                                    <div>
+                                                        <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                            Remaining
+                                                        </div>
+                                                        <div className="text-sm font-bold">
+                                                            {remaining}
+                                                        </div>
                                                     </div>
-                                                    <div className="text-sm font-bold">
-                                                        {remaining}
+                                                    <div>
+                                                        <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                            Available
+                                                        </div>
+                                                        <div
+                                                            className={`text-sm font-bold ${
+                                                                availableQty > 0
+                                                                    ? "text-roast dark:text-[#e6cfbc]"
+                                                                    : "text-muted-foreground"
+                                                            }`}
+                                                        >
+                                                            {availableQty}
+                                                        </div>
+                                                    </div>
+                                                    <div>
+                                                        <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                                                            To Make
+                                                        </div>
+                                                        <div
+                                                            className={`text-sm font-bold ${
+                                                                toMake > 0
+                                                                    ? "text-caramel dark:text-[#efc492]"
+                                                                    : "text-roast dark:text-[#e6cfbc]"
+                                                            }`}
+                                                        >
+                                                            {toMake}
+                                                        </div>
                                                     </div>
                                                 </div>
-                                                <div>
-                                                    <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                                                        Ready
-                                                    </div>
-                                                    <div
-                                                        className={`text-sm font-bold ${
-                                                            readyQty > 0
-                                                                ? "text-emerald-500"
-                                                                : ""
-                                                        }`}
-                                                    >
-                                                        {readyQty}
-                                                    </div>
+
+                                                <div className="flex items-center justify-between border-t border-border/60 pt-1.5 text-[11px] text-muted-foreground">
+                                                    <span>
+                                                        In stock:{" "}
+                                                        <strong className="text-foreground">
+                                                            {readyQty}
+                                                        </strong>
+                                                    </span>
+                                                    <span>
+                                                        Reserved:{" "}
+                                                        <strong
+                                                            className={
+                                                                reservedQty > 0
+                                                                    ? "text-cinnamon dark:text-[#e6bf9f]"
+                                                                    : "text-foreground"
+                                                            }
+                                                        >
+                                                            {reservedQty}
+                                                        </strong>
+                                                    </span>
                                                 </div>
-                                                <div>
-                                                    <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                                                        To Make
+
+                                                {overReservedBy > 0 && (
+                                                    <div className="rounded-md bg-mahogany/12 px-2 py-1 text-[11px] font-medium text-mahogany dark:text-[#e6a496]">
+                                                        Over-reserved by{" "}
+                                                        {overReservedBy}. Add
+                                                        stock or un-ready an
+                                                        order.
                                                     </div>
-                                                    <div
-                                                        className={`text-sm font-bold ${
-                                                            toMake > 0
-                                                                ? "text-amber-500"
-                                                                : "text-emerald-500"
-                                                        }`}
-                                                    >
-                                                        {toMake}
-                                                    </div>
-                                                </div>
+                                                )}
                                             </div>
 
                                             <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -463,13 +627,23 @@ const LalamovePage: React.FC<Props> = ({
                                                                 readyQty - 1,
                                                             )
                                                         }
-                                                        disabled={readyQty <= 0}
+                                                        disabled={
+                                                            readyQty <=
+                                                            reservedQty
+                                                        }
+                                                        title={
+                                                            readyQty <=
+                                                                reservedQty &&
+                                                            reservedQty > 0
+                                                                ? `${reservedQty} box(es) reserved for Ready orders`
+                                                                : undefined
+                                                        }
                                                     >
                                                         <Minus className="h-3 w-3" />
                                                     </Button>
                                                     <Input
                                                         type="number"
-                                                        min={0}
+                                                        min={reservedQty}
                                                         value={readyQty}
                                                         onChange={(e) =>
                                                             setStockInputs(
@@ -553,6 +727,25 @@ const LalamovePage: React.FC<Props> = ({
                                     {filteredOrders.length} of{" "}
                                     {orders.data.length}
                                 </Badge>
+                                {statusFilter === "active" &&
+                                    totals.completedCount > 0 && (
+                                        <span className="text-xs text-muted-foreground">
+                                            ({totals.completedCount} completed
+                                            hidden)
+                                        </span>
+                                    )}
+                                {multiOrderCustomerCount > 0 && (
+                                    <Badge
+                                        variant="outline"
+                                        className="gap-1 border-walnut/40 bg-walnut/10 text-xs font-medium text-walnut dark:text-[#dec7b6]"
+                                    >
+                                        <Users className="h-3 w-3" />
+                                        {multiOrderCustomerCount} multi-order{" "}
+                                        {multiOrderCustomerCount === 1
+                                            ? "customer"
+                                            : "customers"}
+                                    </Badge>
+                                )}
                             </div>
 
                             <form
@@ -591,6 +784,7 @@ const LalamovePage: React.FC<Props> = ({
                         <div className="flex flex-wrap items-center gap-1.5">
                             {(
                                 [
+                                    { key: "active", label: "On Process" },
                                     { key: "all", label: "All" },
                                     { key: "urgent", label: "Urgent" },
                                     { key: "pending", label: "Not Started" },
@@ -618,6 +812,12 @@ const LalamovePage: React.FC<Props> = ({
                                         totals.urgentPending > 0 && (
                                             <span className="ml-1.5 rounded-full bg-white/20 px-1.5 text-[10px]">
                                                 {totals.urgentPending}
+                                            </span>
+                                        )}
+                                    {tab.key === "completed" &&
+                                        totals.completedCount > 0 && (
+                                            <span className="ml-1.5 rounded-full bg-foreground/10 px-1.5 text-[10px]">
+                                                {totals.completedCount}
                                             </span>
                                         )}
                                 </Button>
@@ -671,248 +871,486 @@ const LalamovePage: React.FC<Props> = ({
                                             colSpan={7}
                                             className="py-12 text-center text-muted-foreground"
                                         >
-                                            No orders found for this date
-                                            {search
-                                                ? ` matching "${search}"`
-                                                : ""}
-                                            .
+                                            {statusFilter === "active" &&
+                                            totals.completedCount > 0 &&
+                                            !selectedTime ? (
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <span>
+                                                        All orders for this date
+                                                        are completed.
+                                                    </span>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            setStatusFilter(
+                                                                "completed",
+                                                            )
+                                                        }
+                                                    >
+                                                        View{" "}
+                                                        {totals.completedCount}{" "}
+                                                        Completed
+                                                    </Button>
+                                                </div>
+                                            ) : statusFilter === "active" &&
+                                              totals.completedCount > 0 &&
+                                              selectedTime ? (
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <span>
+                                                        No on-process orders for{" "}
+                                                        {selectedTime}.
+                                                    </span>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            setStatusFilter(
+                                                                "all",
+                                                            )
+                                                        }
+                                                    >
+                                                        Show All Statuses
+                                                    </Button>
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    No orders found for this
+                                                    date
+                                                    {search
+                                                        ? ` matching "${search}"`
+                                                        : ""}
+                                                    .
+                                                </>
+                                            )}
                                         </TableCell>
                                     </TableRow>
                                 ) : (
-                                    filteredOrders.map((item, index) => {
-                                        const isUrgentActive =
-                                            item.is_urgent &&
-                                            item.status !== "completed";
-                                        const productReadyStock =
-                                            readyStockByProduct[
-                                                item.product_id
-                                            ] ?? 0;
+                                    groupedOrders.map((group) => {
+                                        const isMultiOrder =
+                                            group.items.length > 1;
 
                                         return (
-                                            <TableRow
-                                                key={item.id ?? index}
-                                                className={
-                                                    isUrgentActive
-                                                        ? "border-l-4 border-l-red-500 bg-red-500/10 hover:bg-red-500/15"
-                                                        : "hover:bg-muted/30"
-                                                }
-                                            >
-                                                {/* Order & Type */}
-                                                <TableCell className="align-top">
-                                                    <div className="flex flex-col gap-1.5">
-                                                        <div className="flex flex-wrap items-center gap-1.5">
-                                                            <BookingTypeBadge
-                                                                type={
-                                                                    item.booking_type
-                                                                }
-                                                            />
-                                                            {isUrgentActive && (
-                                                                <Badge className="bg-red-600 text-white hover:bg-red-600">
-                                                                    URGENT
-                                                                </Badge>
-                                                            )}
-                                                        </div>
-                                                        <Link
-                                                            href={
-                                                                transactions.show(
-                                                                    item.transaction_id,
-                                                                ).url
-                                                            }
-                                                            className="text-xs font-semibold text-blue-500 hover:underline"
-                                                        >
-                                                            {
-                                                                item.transaction
-                                                                    .order_number
-                                                            }
-                                                        </Link>
-                                                    </div>
-                                                </TableCell>
-
-                                                {/* Customer */}
-                                                <TableCell className="align-top">
-                                                    <CustomerDetail
-                                                        customer={
-                                                            item.transaction
-                                                                .customer
+                                            <React.Fragment key={group.key}>
+                                                {isMultiOrder && (
+                                                    <TableRow
+                                                        className={
+                                                            group.hasUrgent
+                                                                ? "border-l-4 border-l-mahogany bg-mahogany/10 hover:bg-mahogany/10"
+                                                                : "border-l-4 border-l-walnut bg-walnut/10 hover:bg-walnut/10"
                                                         }
-                                                    />
-                                                </TableCell>
-
-                                                {/* Item & Notes */}
-                                                <TableCell className="align-top">
-                                                    <div className="flex flex-col gap-1.5">
-                                                        <div className="font-medium">
-                                                            {item.quantity} &times;{" "}
-                                                            {item.product_name}
-                                                        </div>
-
-                                                        {isUrgentActive &&
-                                                            productReadyStock >
-                                                                0 && (
-                                                                <span className="inline-flex w-fit items-center rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-500">
-                                                                    Stock Ready:{" "}
-                                                                    {
-                                                                        productReadyStock
-                                                                    }
-                                                                </span>
-                                                            )}
-
-                                                        {item.memo && (
-                                                            <div className="flex max-w-[240px] items-start gap-1.5 text-xs text-muted-foreground whitespace-normal break-words">
-                                                                <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
-                                                                <span>
-                                                                    {item.memo}
-                                                                </span>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </TableCell>
-
-                                                {/* Schedule & Address */}
-                                                <TableCell className="align-top">
-                                                    <div className="flex flex-col gap-1">
-                                                        <div className="flex items-center gap-1.5 text-sm font-medium">
-                                                            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                                                            <span>
-                                                                {
-                                                                    item.delivery_time
-                                                                }
-                                                            </span>
-                                                        </div>
-                                                        {item.delivery_address && (
-                                                            <div className="flex max-w-[220px] items-start gap-1.5 text-xs text-muted-foreground whitespace-normal break-words">
-                                                                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                                                <span>
-                                                                    {
-                                                                        item.delivery_address
-                                                                    }
-                                                                </span>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </TableCell>
-
-                                                {/* Status */}
-                                                <TableCell className="align-top">
-                                                    <select
-                                                        value={item.status}
-                                                        onChange={(e) => {
-                                                            const newStatus =
-                                                                e.target.value;
-                                                            router.put(
-                                                                route(
-                                                                    "lalamove.updateStatus",
-                                                                    item.id,
-                                                                ),
-                                                                {
-                                                                    status: newStatus,
-                                                                },
-                                                                {
-                                                                    preserveScroll: true,
-                                                                },
-                                                            );
-                                                        }}
-                                                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium outline-none transition ${
-                                                            statusMap[
-                                                                item.status
-                                                            ]?.className ||
-                                                            "bg-zinc-100 text-zinc-800"
-                                                        }`}
                                                     >
-                                                        {Object.entries(
-                                                            statusMap,
-                                                        ).map(
-                                                            ([key, status]) => (
-                                                                <option
-                                                                    key={key}
-                                                                    value={key}
-                                                                >
-                                                                    {
-                                                                        status.label
-                                                                    }
-                                                                </option>
-                                                            ),
-                                                        )}
-                                                    </select>
-                                                </TableCell>
-
-                                                {/* Rider */}
-                                                <TableCell className="align-top">
-                                                    {item.lalamove ? (
-                                                        <div className="flex flex-col gap-0.5 text-xs">
-                                                            <span className="font-medium">
-                                                                {item.lalamove
-                                                                    .rider_name ||
-                                                                    "Assigned"}
-                                                            </span>
-                                                            {item.lalamove
-                                                                .contact_no && (
-                                                                <span className="text-muted-foreground">
-                                                                    {
-                                                                        item
-                                                                            .lalamove
-                                                                            .contact_no
-                                                                    }
-                                                                </span>
-                                                            )}
-                                                            {item.lalamove
-                                                                .memo && (
-                                                                <a
-                                                                    href={
-                                                                        item
-                                                                            .lalamove
-                                                                            .memo
-                                                                    }
-                                                                    target="_blank"
-                                                                    rel="noreferrer"
-                                                                    className="inline-flex items-center gap-1 text-blue-500 hover:underline"
-                                                                >
-                                                                    Track
-                                                                    <ExternalLink className="h-3 w-3" />
-                                                                </a>
-                                                            )}
-                                                        </div>
-                                                    ) : (
-                                                        <span className="text-xs text-muted-foreground">
-                                                            &mdash;
-                                                        </span>
-                                                    )}
-                                                </TableCell>
-
-                                                {/* Actions */}
-                                                <TableCell className="align-top text-right">
-                                                    <div className="inline-flex items-center justify-end gap-1.5">
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant={
-                                                                item.is_urgent
-                                                                    ? "destructive"
-                                                                    : "outline"
-                                                            }
-                                                            onClick={() =>
-                                                                toggleUrgent(
-                                                                    item,
-                                                                )
-                                                            }
-                                                            className="h-8 gap-1 px-2.5 text-xs"
-                                                            title={
-                                                                item.is_urgent
-                                                                    ? "Remove urgent flag"
-                                                                    : "Mark as urgent"
-                                                            }
+                                                        <TableCell
+                                                            colSpan={7}
+                                                            className="py-2"
                                                         >
-                                                            <AlertTriangle className="h-3.5 w-3.5" />
-                                                            {item.is_urgent
-                                                                ? "Urgent"
-                                                                : "Urgent"}
-                                                        </Button>
-                                                        <EditLalamoveRider
-                                                            order={item}
-                                                        />
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
+                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                <div className="flex flex-wrap items-center gap-2">
+                                                                    <Users className="h-4 w-4 text-walnut dark:text-[#dec7b6]" />
+                                                                    <CustomerDetail
+                                                                        customer={
+                                                                            group.customer
+                                                                        }
+                                                                    />
+                                                                    <Badge className="bg-walnut text-ivory hover:bg-walnut">
+                                                                        {
+                                                                            group
+                                                                                .items
+                                                                                .length
+                                                                        }{" "}
+                                                                        orders
+                                                                    </Badge>
+                                                                    <Badge variant="secondary">
+                                                                        {
+                                                                            group.totalBoxes
+                                                                        }{" "}
+                                                                        {group.totalBoxes ===
+                                                                        1
+                                                                            ? "box"
+                                                                            : "boxes"}
+                                                                    </Badge>
+                                                                    {group.hasUrgent && (
+                                                                        <Badge className="bg-mahogany text-ivory hover:bg-mahogany">
+                                                                            Urgent
+                                                                        </Badge>
+                                                                    )}
+                                                                </div>
+                                                                {group
+                                                                    .uniqueTimes
+                                                                    .length >
+                                                                    0 && (
+                                                                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                                                        <Clock className="h-3 w-3" />
+                                                                        {group.uniqueTimes.join(
+                                                                            ", ",
+                                                                        )}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )}
+
+                                                {group.items.map(
+                                                    (item, index) => {
+                                                        const isUrgentActive =
+                                                            item.is_urgent &&
+                                                            item.status !==
+                                                                "completed";
+                                                        const productAvailableStock =
+                                                            availableStockByProduct[
+                                                                item.product_id
+                                                            ] ?? 0;
+                                                        const canMarkReady =
+                                                            item.status ===
+                                                                "ready" ||
+                                                            item.status ===
+                                                                "completed" ||
+                                                            productAvailableStock >=
+                                                                Number(
+                                                                    item.quantity ||
+                                                                        0,
+                                                                );
+
+                                                        return (
+                                                            <TableRow
+                                                                key={
+                                                                    item.id ??
+                                                                    `${group.key}-${index}`
+                                                                }
+                                                                className={
+                                                                    isUrgentActive
+                                                                        ? "border-l-4 border-l-mahogany bg-mahogany/10 hover:bg-mahogany/15"
+                                                                        : isMultiOrder
+                                                                          ? "border-l-4 border-l-walnut/50 bg-walnut/[0.04] hover:bg-walnut/[0.08]"
+                                                                          : "hover:bg-muted/30"
+                                                                }
+                                                            >
+                                                                {/* Order & Type */}
+                                                                <TableCell className="align-top">
+                                                                    <div className="flex flex-col gap-1.5">
+                                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                                            <BookingTypeBadge
+                                                                                type={
+                                                                                    item.booking_type
+                                                                                }
+                                                                            />
+                                                                            {isUrgentActive && (
+                                                                                <Badge className="bg-mahogany text-ivory hover:bg-mahogany">
+                                                                                    URGENT
+                                                                                </Badge>
+                                                                            )}
+                                                                        </div>
+                                                                        <Link
+                                                                            href={
+                                                                                transactions.show(
+                                                                                    item.transaction_id,
+                                                                                )
+                                                                                    .url
+                                                                            }
+                                                                            className="text-xs font-semibold text-[#7c4421] hover:underline"
+                                                                        >
+                                                                            {
+                                                                                item
+                                                                                    .transaction
+                                                                                    .order_number
+                                                                            }
+                                                                        </Link>
+                                                                    </div>
+                                                                </TableCell>
+
+                                                                {/* Customer */}
+                                                                <TableCell className="align-top">
+                                                                    {isMultiOrder ? (
+                                                                        <span className="text-xs text-muted-foreground">
+                                                                            Order{" "}
+                                                                            {index +
+                                                                                1}{" "}
+                                                                            of{" "}
+                                                                            {
+                                                                                group
+                                                                                    .items
+                                                                                    .length
+                                                                            }
+                                                                        </span>
+                                                                    ) : (
+                                                                        <CustomerDetail
+                                                                            customer={
+                                                                                item
+                                                                                    .transaction
+                                                                                    .customer
+                                                                            }
+                                                                        />
+                                                                    )}
+                                                                </TableCell>
+
+                                                                {/* Item & Notes */}
+                                                                <TableCell className="align-top">
+                                                                    <div className="flex flex-col gap-1.5">
+                                                                        <div className="font-medium">
+                                                                            {
+                                                                                item.quantity
+                                                                            }{" "}
+                                                                            &times;{" "}
+                                                                            {
+                                                                                item.product_name
+                                                                            }
+                                                                        </div>
+
+                                                                        {isUrgentActive &&
+                                                                            productAvailableStock >
+                                                                                0 && (
+                                                                                <span className="inline-flex w-fit items-center rounded-md bg-roast/12 px-2 py-0.5 text-xs font-medium text-roast dark:text-[#e6cfbc]">
+                                                                                    Stock
+                                                                                    Free:{" "}
+                                                                                    {
+                                                                                        productAvailableStock
+                                                                                    }
+                                                                                </span>
+                                                                            )}
+
+                                                                        {item.memo ? (
+                                                                            <EditOrderItem
+                                                                                order={
+                                                                                    item
+                                                                                }
+                                                                                trigger={
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        className="group flex max-w-[240px] items-start gap-1.5 rounded-md px-1 py-0.5 -ml-1 text-left text-xs text-muted-foreground whitespace-normal break-words transition hover:bg-muted"
+                                                                                        title="Click to edit memo"
+                                                                                    >
+                                                                                        <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-caramel" />
+                                                                                        <span className="group-hover:text-foreground">
+                                                                                            {
+                                                                                                item.memo
+                                                                                            }
+                                                                                        </span>
+                                                                                    </button>
+                                                                                }
+                                                                            />
+                                                                        ) : (
+                                                                            <EditOrderItem
+                                                                                order={
+                                                                                    item
+                                                                                }
+                                                                                trigger={
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        className="inline-flex w-fit items-center gap-1 rounded-md text-[11px] font-medium text-muted-foreground/80 transition hover:text-foreground"
+                                                                                    >
+                                                                                        <StickyNote className="h-3 w-3" />
+                                                                                        Add
+                                                                                        memo
+                                                                                    </button>
+                                                                                }
+                                                                            />
+                                                                        )}
+                                                                    </div>
+                                                                </TableCell>
+
+                                                                {/* Schedule & Address */}
+                                                                <TableCell className="align-top">
+                                                                    <div className="flex flex-col gap-1">
+                                                                        <div className="flex items-center gap-1.5 text-sm font-medium">
+                                                                            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                                                                            <span>
+                                                                                {
+                                                                                    item.delivery_time
+                                                                                }
+                                                                            </span>
+                                                                        </div>
+                                                                        {item.delivery_address && (
+                                                                            <div className="flex max-w-[220px] items-start gap-1.5 text-xs text-muted-foreground whitespace-normal break-words">
+                                                                                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                                                                <span>
+                                                                                    {
+                                                                                        item.delivery_address
+                                                                                    }
+                                                                                </span>
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                </TableCell>
+
+                                                                {/* Status */}
+                                                                <TableCell className="align-top">
+                                                                    <div className="flex flex-col items-start gap-1">
+                                                                        <select
+                                                                            value={
+                                                                                item.status
+                                                                            }
+                                                                            onChange={(
+                                                                                e,
+                                                                            ) => {
+                                                                                const newStatus =
+                                                                                    e
+                                                                                        .target
+                                                                                        .value;
+                                                                                router.put(
+                                                                                    route(
+                                                                                        "lalamove.updateStatus",
+                                                                                        item.id,
+                                                                                    ),
+                                                                                    {
+                                                                                        status: newStatus,
+                                                                                    },
+                                                                                    {
+                                                                                        preserveScroll: true,
+                                                                                    },
+                                                                                );
+                                                                            }}
+                                                                            className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium outline-none transition ${
+                                                                                statusMap[
+                                                                                    item
+                                                                                        .status
+                                                                                ]
+                                                                                    ?.className ||
+                                                                                "bg-oat text-[#5c4335]"
+                                                                            }`}
+                                                                        >
+                                                                            {Object.entries(
+                                                                                statusMap,
+                                                                            ).map(
+                                                                                ([
+                                                                                    key,
+                                                                                    status,
+                                                                                ]) => {
+                                                                                    const isBlockedReady =
+                                                                                        key ===
+                                                                                            "ready" &&
+                                                                                        !canMarkReady;
+
+                                                                                    return (
+                                                                                        <option
+                                                                                            key={
+                                                                                                key
+                                                                                            }
+                                                                                            value={
+                                                                                                key
+                                                                                            }
+                                                                                            disabled={
+                                                                                                isBlockedReady
+                                                                                            }
+                                                                                        >
+                                                                                            {
+                                                                                                status.label
+                                                                                            }
+                                                                                            {isBlockedReady
+                                                                                                ? ` (${productAvailableStock} free)`
+                                                                                                : ""}
+                                                                                        </option>
+                                                                                    );
+                                                                                },
+                                                                            )}
+                                                                        </select>
+                                                                        {item.status ===
+                                                                            "ready" && (
+                                                                            <span className="text-[11px] font-medium text-cinnamon dark:text-[#e6bf9f]">
+                                                                                Reserved
+                                                                                (
+                                                                                {
+                                                                                    item.quantity
+                                                                                }
+                                                                                )
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                </TableCell>
+
+                                                                {/* Rider */}
+                                                                <TableCell className="align-top">
+                                                                    {item.lalamove ? (
+                                                                        <div className="flex flex-col gap-0.5 text-xs">
+                                                                            <span className="font-medium">
+                                                                                {item
+                                                                                    .lalamove
+                                                                                    .rider_name ||
+                                                                                    "Assigned"}
+                                                                            </span>
+                                                                            {item
+                                                                                .lalamove
+                                                                                .contact_no && (
+                                                                                <span className="text-muted-foreground">
+                                                                                    {
+                                                                                        item
+                                                                                            .lalamove
+                                                                                            .contact_no
+                                                                                    }
+                                                                                </span>
+                                                                            )}
+                                                                            {item
+                                                                                .lalamove
+                                                                                .memo && (
+                                                                                <a
+                                                                                    href={
+                                                                                        item
+                                                                                            .lalamove
+                                                                                            .memo
+                                                                                    }
+                                                                                    target="_blank"
+                                                                                    rel="noreferrer"
+                                                                                    className="inline-flex items-center gap-1 text-[#7c4421] hover:underline"
+                                                                                >
+                                                                                    Track
+                                                                                    <ExternalLink className="h-3 w-3" />
+                                                                                </a>
+                                                                            )}
+                                                                        </div>
+                                                                    ) : (
+                                                                        <span className="text-xs text-muted-foreground">
+                                                                            &mdash;
+                                                                        </span>
+                                                                    )}
+                                                                </TableCell>
+
+                                                                {/* Actions */}
+                                                                <TableCell className="align-top text-right">
+                                                                    <div className="inline-flex items-center justify-end gap-1.5">
+                                                                        <EditOrderItem
+                                                                            order={
+                                                                                item
+                                                                            }
+                                                                        />
+                                                                        <Button
+                                                                            type="button"
+                                                                            size="sm"
+                                                                            variant={
+                                                                                item.is_urgent
+                                                                                    ? "destructive"
+                                                                                    : "outline"
+                                                                            }
+                                                                            onClick={() =>
+                                                                                toggleUrgent(
+                                                                                    item,
+                                                                                )
+                                                                            }
+                                                                            className="h-8 gap-1 px-2.5 text-xs"
+                                                                            title={
+                                                                                item.is_urgent
+                                                                                    ? "Remove urgent flag"
+                                                                                    : "Mark as urgent"
+                                                                            }
+                                                                        >
+                                                                            <AlertTriangle className="h-3.5 w-3.5" />
+                                                                            {item.is_urgent
+                                                                                ? "Urgent"
+                                                                                : "Urgent"}
+                                                                        </Button>
+                                                                        <EditLalamoveRider
+                                                                            order={
+                                                                                item
+                                                                            }
+                                                                        />
+                                                                    </div>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        );
+                                                    },
+                                                )}
+                                            </React.Fragment>
                                         );
                                     })
                                 )}
@@ -920,7 +1358,114 @@ const LalamovePage: React.FC<Props> = ({
                         </Table>
                     </CardContent>
                 </Card>
+
+                {/* Spacer so the bottom row stays clear of the floating stock card */}
+                {showFloatingStock && productCounts.length > 0 && (
+                    <div className="h-20" aria-hidden="true" />
+                )}
             </div>
+
+            {/* Light Floating Stock Bar (shown when scrolled past stock cards) */}
+            {showFloatingStock && productCounts.length > 0 && (
+                <div className="fixed bottom-4 left-1/2 z-40 max-w-[calc(100vw-2rem)] -translate-x-1/2">
+                    {floatingStockMinimized ? (
+                        <button
+                            type="button"
+                            onClick={() => setFloatingStockMinimized(false)}
+                            className="inline-flex items-center gap-2 rounded-full border border-[#E2D5BA] bg-ivory/95 px-4 py-2 text-xs font-semibold text-espresso shadow-[0_10px_30px_-10px_rgba(35,13,11,0.2)] backdrop-blur-md transition hover:bg-oat"
+                        >
+                            <Package className="h-3.5 w-3.5 text-cinnamon" />
+                            Show Stock ({productCounts.length})
+                        </button>
+                    ) : (
+                        <div className="flex items-center gap-2 rounded-2xl border border-[#E2D5BA] bg-ivory/95 px-3 py-2 text-espresso shadow-[0_12px_32px_-10px_rgba(35,13,11,0.22)] backdrop-blur-md">
+                            <button
+                                type="button"
+                                onClick={scrollToStock}
+                                title="Scroll up to Ready Stock cards"
+                                className="flex shrink-0 items-center gap-1.5 rounded-xl bg-oat px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-roast transition hover:bg-latte"
+                            >
+                                <Package className="h-3.5 w-3.5 text-cinnamon" />
+                                <span className="hidden sm:inline">Stock</span>
+                                <ArrowUp className="h-3 w-3" />
+                            </button>
+
+                            <div className="flex max-w-[calc(100vw-11rem)] items-center gap-1.5 overflow-x-auto sm:max-w-[70vw]">
+                                {productCounts.map((product) => {
+                                    const total = Number(
+                                        product.total_quantity || 0,
+                                    );
+                                    const completed = Number(
+                                        product.completed_quantity || 0,
+                                    );
+                                    const remaining = Math.max(
+                                        0,
+                                        total - completed,
+                                    );
+                                    const readyQty = Number(
+                                        product.ready_quantity || 0,
+                                    );
+                                    const reservedQty = Number(
+                                        product.reserved_quantity || 0,
+                                    );
+                                    const availableQty = Math.max(
+                                        0,
+                                        readyQty - reservedQty,
+                                    );
+
+                                    return (
+                                        <button
+                                            key={product.product_id}
+                                            type="button"
+                                            onClick={scrollToStock}
+                                            title={`${product.product_name} — In stock: ${readyQty} | Reserved: ${reservedQty} | Available: ${availableQty} | Remaining: ${remaining}`}
+                                            className={`flex shrink-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition hover:bg-oat/80 ${
+                                                remaining === 0
+                                                    ? "border-[#b89c8a]/60 bg-[#e6d8cc]/50"
+                                                    : availableQty > 0
+                                                      ? "border-[#E2D5BA] bg-cream/70"
+                                                      : "border-[#cf8a78]/60 bg-[#f5ddd6]/40"
+                                            }`}
+                                        >
+                                            <div className="leading-tight">
+                                                <div className="max-w-[110px] truncate text-[11px] font-semibold text-espresso">
+                                                    {product.product_name}
+                                                </div>
+                                                <div className="text-[10px] text-muted-foreground">
+                                                    {readyQty} stk
+                                                    {reservedQty > 0
+                                                        ? ` · ${reservedQty} res`
+                                                        : ""}
+                                                </div>
+                                            </div>
+                                            <span
+                                                className={`inline-flex min-w-[26px] items-center justify-center rounded-lg px-1.5 py-0.5 text-xs font-bold ${
+                                                    remaining === 0
+                                                        ? "bg-roast/15 text-roast"
+                                                        : availableQty > 0
+                                                          ? "bg-cinnamon/15 text-cinnamon"
+                                                          : "bg-mahogany/15 text-mahogany"
+                                                }`}
+                                            >
+                                                {availableQty}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setFloatingStockMinimized(true)}
+                                title="Hide floating stock bar"
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-oat hover:text-espresso"
+                            >
+                                <X className="h-3.5 w-3.5" />
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
         </AppLayout>
     );
 };

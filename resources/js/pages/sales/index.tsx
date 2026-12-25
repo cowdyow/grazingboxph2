@@ -62,11 +62,11 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const barColors = [
-    "bg-indigo-500",
-    "bg-emerald-500",
-    "bg-sky-500",
-    "bg-amber-500",
-    "bg-rose-500",
+    "bg-roast",
+    "bg-cinnamon",
+    "bg-caramel",
+    "bg-walnut",
+    "bg-[#b8926a]",
 ];
 
 const SalesPage: React.FC<SalesProps> = ({
@@ -229,17 +229,17 @@ const SalesPage: React.FC<SalesProps> = ({
                 {/* Top 4 KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     {/* Gross Sales */}
-                    <Card className="border-t-4 border-t-emerald-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-roast bg-card shadow-sm">
                         <CardContent className="p-5 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Gross Sales
                                 </span>
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-roast/10 text-roast dark:text-[#e6cfbc]">
                                     <PhilippinePeso className="h-5 w-5" />
                                 </div>
                             </div>
-                            <div className="text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+                            <div className="text-3xl font-bold tracking-tight text-roast dark:text-[#e6cfbc]">
                                 ₱
                                 {analytics.totalRevenue.toLocaleString(
                                     undefined,
@@ -253,15 +253,15 @@ const SalesPage: React.FC<SalesProps> = ({
                                 {analytics.growthPct !== null ? (
                                     <>
                                         {analytics.growthPct >= 0 ? (
-                                            <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
+                                            <TrendingUp className="h-3.5 w-3.5 text-cinnamon" />
                                         ) : (
-                                            <TrendingDown className="h-3.5 w-3.5 text-rose-500" />
+                                            <TrendingDown className="h-3.5 w-3.5 text-mahogany" />
                                         )}
                                         <span
                                             className={
                                                 analytics.growthPct >= 0
-                                                    ? "font-semibold text-emerald-500"
-                                                    : "font-semibold text-rose-500"
+                                                    ? "font-semibold text-cinnamon"
+                                                    : "font-semibold text-mahogany"
                                             }
                                         >
                                             {analytics.growthPct >= 0 ? "+" : ""}
@@ -277,17 +277,17 @@ const SalesPage: React.FC<SalesProps> = ({
                     </Card>
 
                     {/* Monthly Expenses */}
-                    <Card className="border-t-4 border-t-rose-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-mahogany bg-card shadow-sm">
                         <CardContent className="p-5 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Total Expenses
                                 </span>
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-mahogany/10 text-mahogany dark:text-[#e6a496]">
                                     <Receipt className="h-5 w-5" />
                                 </div>
                             </div>
-                            <div className="text-3xl font-bold tracking-tight text-rose-600 dark:text-rose-400">
+                            <div className="text-3xl font-bold tracking-tight text-mahogany dark:text-[#e6a496]">
                                 ₱
                                 {analytics.totalExpenses.toLocaleString(
                                     undefined,
@@ -310,8 +310,8 @@ const SalesPage: React.FC<SalesProps> = ({
                     <Card
                         className={`border-t-4 bg-card shadow-sm ${
                             analytics.netProfit >= 0
-                                ? "border-t-indigo-500"
-                                : "border-t-rose-600"
+                                ? "border-t-walnut"
+                                : "border-t-mahogany"
                         }`}
                     >
                         <CardContent className="p-5 space-y-3">
@@ -319,15 +319,15 @@ const SalesPage: React.FC<SalesProps> = ({
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Net Profit (After Expenses)
                                 </span>
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-walnut/10 text-walnut dark:text-[#dec7b6]">
                                     <Wallet className="h-5 w-5" />
                                 </div>
                             </div>
                             <div
                                 className={`text-3xl font-bold tracking-tight ${
                                     analytics.netProfit >= 0
-                                        ? "text-indigo-600 dark:text-indigo-400"
-                                        : "text-rose-600 dark:text-rose-400"
+                                        ? "text-walnut dark:text-[#dec7b6]"
+                                        : "text-mahogany dark:text-[#e6a496]"
                                 }`}
                             >
                                 {analytics.netProfit < 0 ? "-" : ""}₱
@@ -351,8 +351,8 @@ const SalesPage: React.FC<SalesProps> = ({
                                         <span
                                             className={
                                                 analytics.netGrowthPct >= 0
-                                                    ? "text-emerald-500 font-medium"
-                                                    : "text-rose-500 font-medium"
+                                                    ? "text-cinnamon font-medium"
+                                                    : "text-mahogany font-medium"
                                             }
                                         >
                                             {analytics.netGrowthPct >= 0
@@ -368,13 +368,13 @@ const SalesPage: React.FC<SalesProps> = ({
                     </Card>
 
                     {/* Boxes Sold & Peak Day */}
-                    <Card className="border-t-4 border-t-sky-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-caramel bg-card shadow-sm">
                         <CardContent className="p-5 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Boxes &amp; Peak Day
                                 </span>
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-caramel/10 text-caramel dark:text-[#efc492]">
                                     <Package className="h-5 w-5" />
                                 </div>
                             </div>
@@ -397,18 +397,18 @@ const SalesPage: React.FC<SalesProps> = ({
                 <Card className="bg-card shadow-sm">
                     <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2">
                         <div className="flex items-center gap-2">
-                            <BarChart3 className="h-4 w-4 text-indigo-500" />
+                            <BarChart3 className="h-4 w-4 text-walnut" />
                             <CardTitle className="text-base font-semibold">
                                 Daily Sales vs. Expenses
                             </CardTitle>
                         </div>
                         <div className="flex items-center gap-4 text-xs text-muted-foreground">
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
+                                <span className="h-2.5 w-2.5 rounded-sm bg-roast" />
                                 Sales
                             </span>
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-sm bg-rose-500" />
+                                <span className="h-2.5 w-2.5 rounded-sm bg-[#c9926b]" />
                                 Expenses
                             </span>
                         </div>
@@ -452,7 +452,7 @@ const SalesPage: React.FC<SalesProps> = ({
                                                 className={`w-1/2 rounded-t transition-all ${
                                                     salesAmt === 0
                                                         ? "bg-muted"
-                                                        : "bg-emerald-500/85 group-hover:bg-emerald-500"
+                                                        : "bg-roast/85 group-hover:bg-roast"
                                                 }`}
                                                 style={{
                                                     height: `${salesHeight}%`,
@@ -462,7 +462,7 @@ const SalesPage: React.FC<SalesProps> = ({
                                                 className={`w-1/2 rounded-t transition-all ${
                                                     expAmt === 0
                                                         ? "bg-muted/60"
-                                                        : "bg-rose-500/85 group-hover:bg-rose-500"
+                                                        : "bg-[#c9926b]/90 group-hover:bg-mahogany"
                                                 }`}
                                                 style={{
                                                     height: `${expHeight}%`,
@@ -581,7 +581,7 @@ const SalesPage: React.FC<SalesProps> = ({
                                                     {exp.name}
                                                 </span>
                                                 <span className="text-muted-foreground shrink-0 ml-2">
-                                                    <strong className="text-rose-500">
+                                                    <strong className="text-mahogany">
                                                         ₱
                                                         {Number(
                                                             exp.total,
@@ -592,7 +592,7 @@ const SalesPage: React.FC<SalesProps> = ({
                                             </div>
                                             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                                                 <div
-                                                    className="h-full rounded-full bg-rose-500"
+                                                    className="h-full rounded-full bg-mahogany"
                                                     style={{
                                                         width: `${sharePct}%`,
                                                     }}
@@ -691,8 +691,8 @@ const SalesPage: React.FC<SalesProps> = ({
                             variant="secondary"
                             className={
                                 analytics.netProfit >= 0
-                                    ? "text-indigo-600 dark:text-indigo-400"
-                                    : "text-rose-600 dark:text-rose-400"
+                                    ? "text-walnut dark:text-[#dec7b6]"
+                                    : "text-mahogany dark:text-[#e6a496]"
                             }
                         >
                             Net: {analytics.netProfit < 0 ? "-" : ""}₱
@@ -732,7 +732,7 @@ const SalesPage: React.FC<SalesProps> = ({
 
                             <TableBody>
                                 <TableRow>
-                                    <TableCell className="sticky left-0 z-10 bg-card font-medium text-emerald-600 dark:text-emerald-400">
+                                    <TableCell className="sticky left-0 z-10 bg-card font-medium text-roast dark:text-[#e6cfbc]">
                                         Sales
                                     </TableCell>
                                     {dailyAmounts.map((amt, index) => (
@@ -740,7 +740,7 @@ const SalesPage: React.FC<SalesProps> = ({
                                             key={index}
                                             className={`text-center text-xs ${
                                                 amt > 0
-                                                    ? "font-semibold text-emerald-600 dark:text-emerald-400"
+                                                    ? "font-semibold text-roast dark:text-[#e6cfbc]"
                                                     : "text-muted-foreground"
                                             }`}
                                         >
@@ -749,14 +749,14 @@ const SalesPage: React.FC<SalesProps> = ({
                                                 : amt.toLocaleString()}
                                         </TableCell>
                                     ))}
-                                    <TableCell className="text-center font-bold text-emerald-600 dark:text-emerald-400">
+                                    <TableCell className="text-center font-bold text-roast dark:text-[#e6cfbc]">
                                         ₱
                                         {analytics.totalRevenue.toLocaleString()}
                                     </TableCell>
                                 </TableRow>
 
                                 <TableRow>
-                                    <TableCell className="sticky left-0 z-10 bg-card font-medium text-rose-600 dark:text-rose-400">
+                                    <TableCell className="sticky left-0 z-10 bg-card font-medium text-mahogany dark:text-[#e6a496]">
                                         Expenses
                                     </TableCell>
                                     {dailyExpenses.map((exp, index) => (
@@ -764,7 +764,7 @@ const SalesPage: React.FC<SalesProps> = ({
                                             key={index}
                                             className={`text-center text-xs ${
                                                 exp > 0
-                                                    ? "font-semibold text-rose-600 dark:text-rose-400"
+                                                    ? "font-semibold text-mahogany dark:text-[#e6a496]"
                                                     : "text-muted-foreground"
                                             }`}
                                         >
@@ -773,7 +773,7 @@ const SalesPage: React.FC<SalesProps> = ({
                                                 : exp.toLocaleString()}
                                         </TableCell>
                                     ))}
-                                    <TableCell className="text-center font-bold text-rose-600 dark:text-rose-400">
+                                    <TableCell className="text-center font-bold text-mahogany dark:text-[#e6a496]">
                                         ₱
                                         {analytics.totalExpenses.toLocaleString()}
                                     </TableCell>
@@ -794,8 +794,8 @@ const SalesPage: React.FC<SalesProps> = ({
                                                     !hasActivity
                                                         ? "text-muted-foreground"
                                                         : net >= 0
-                                                          ? "text-indigo-600 dark:text-indigo-400"
-                                                          : "text-rose-600 dark:text-rose-400"
+                                                          ? "text-walnut dark:text-[#dec7b6]"
+                                                          : "text-mahogany dark:text-[#e6a496]"
                                                 }`}
                                             >
                                                 {!hasActivity
@@ -807,8 +807,8 @@ const SalesPage: React.FC<SalesProps> = ({
                                     <TableCell
                                         className={`text-center font-bold ${
                                             analytics.netProfit >= 0
-                                                ? "text-indigo-600 dark:text-indigo-400"
-                                                : "text-rose-600 dark:text-rose-400"
+                                                ? "text-walnut dark:text-[#dec7b6]"
+                                                : "text-mahogany dark:text-[#e6a496]"
                                         }`}
                                     >
                                         {analytics.netProfit < 0 ? "-" : ""}₱

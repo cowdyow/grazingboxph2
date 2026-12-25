@@ -23,21 +23,54 @@ class OrderItemController extends Controller
     public function update(Request $request, OrderItem $order)
     {
         $validated = $request->validate([
-            'product_id' => 'required',
-            'quantity' => 'required',
-            'delivery_date' => 'required',
+            'product_id' => 'required|exists:products,id',
+            'quantity' => 'required|integer|min:1',
+            'delivery_date' => 'required|date',
             'booking_type' => 'required',
         ]);
 
-        $order->update([
-            'product_id' => $request->product_id,
-            'quantity' => $request->quantity,
-            'delivery_date' => $request->delivery_date,
-            'booking_type' => $request->booking_type,
-            'memo' => $request->memo,
-        ]);
+        $errorMessage = null;
 
-        return redirecT()->back()->with('success', 'Order has been updated.');
+        DB::transaction(function () use ($request, $order, $validated, &$errorMessage) {
+            $item = OrderItem::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            $newProductId = (int) $validated['product_id'];
+            $newQty = (int) $validated['quantity'];
+            $newDate = Carbon::parse($validated['delivery_date'])->toDateString();
+            $oldDate = Carbon::parse($item->delivery_date)->toDateString();
+
+            $isReady = strtolower((string) $item->status) === 'ready';
+            $reservationChanged =
+                $newProductId !== (int) $item->product_id
+                || $newDate !== $oldDate
+                || $newQty > (int) $item->quantity;
+
+            if ($isReady && $reservationChanged) {
+                $stock = DailyProductionStock::lockStockRow($newProductId, $newDate);
+                $onHand = (int) $stock->ready_quantity;
+                $reserved = DailyProductionStock::reservedQuantity($newProductId, $newDate, $item->id);
+                $available = max(0, $onHand - $reserved);
+
+                if ($available < $newQty) {
+                    $errorMessage = "Cannot update Ready order: need {$newQty}, but only {$available} available ({$onHand} in stock, {$reserved} reserved).";
+                    return;
+                }
+            }
+
+            $item->update([
+                'product_id' => $newProductId,
+                'quantity' => $newQty,
+                'delivery_date' => $validated['delivery_date'],
+                'booking_type' => $validated['booking_type'],
+                'memo' => $request->memo,
+            ]);
+        });
+
+        if ($errorMessage !== null) {
+            return redirect()->back()->with('error', $errorMessage);
+        }
+
+        return redirect()->back()->with('success', 'Order has been updated.');
     }
 
     public function destroy(OrderItem $order)
@@ -66,9 +99,9 @@ class OrderItemController extends Controller
                 if ($remaining->isEmpty()) {
                     $transaction->delete();
                     $transactionDeleted = true;
-                } elseif ($remaining->every(fn ($item) => $item->status === 'completed')) {
+                } elseif ($remaining->every(fn ($item) => strtolower((string) $item->status) === 'completed')) {
                     $transaction->update(['status' => 'Complete']);
-                } elseif ($remaining->contains(fn ($item) => $item->status === 'completed' || $item->status === 'in-progress')) {
+                } elseif ($remaining->contains(fn ($item) => in_array(strtolower((string) $item->status), ['completed', 'in-progress', 'ready'], true))) {
                     $transaction->update(['status' => 'In-Progress']);
                 } else {
                     $transaction->update(['status' => 'Pending']);

@@ -58,11 +58,11 @@ type StatusFilter = "all" | "Pending" | "In-Progress" | "Complete";
 function getStatusBadgeClass(status: string): string {
     switch (status) {
         case "Complete":
-            return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30";
+            return "bg-[#e6d8cc] text-espresso dark:bg-roast/50 dark:text-[#e3cfc0] border-[#b89c8a]";
         case "In-Progress":
-            return "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30";
+            return "bg-[#f5e4cd] text-[#6e3e14] dark:bg-caramel/25 dark:text-[#efc492] border-[#d9aa79]";
         default:
-            return "bg-zinc-500/15 text-zinc-600 dark:text-zinc-300 border-zinc-500/30";
+            return "bg-oat text-[#5c4335] dark:bg-[#3a2a22] dark:text-[#e6d5bc] border-[#d6c3a8]";
     }
 }
 
@@ -173,13 +173,13 @@ const TransactionsPage: React.FC<Props> = ({
 
                 {/* 4 Subtle KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                    <Card className="border-t-4 border-t-indigo-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-walnut bg-card shadow-sm">
                         <CardContent className="p-5 space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Transactions
                                 </span>
-                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-500">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-walnut/10 text-walnut">
                                     <ListOrdered className="h-4 w-4" />
                                 </div>
                             </div>
@@ -192,17 +192,17 @@ const TransactionsPage: React.FC<Props> = ({
                         </CardContent>
                     </Card>
 
-                    <Card className="border-t-4 border-t-sky-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-cinnamon bg-card shadow-sm">
                         <CardContent className="p-5 space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Total Boxes
                                 </span>
-                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-500">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cinnamon/10 text-cinnamon">
                                     <Package className="h-4 w-4" />
                                 </div>
                             </div>
-                            <div className="text-3xl font-bold text-sky-600 dark:text-sky-400">
+                            <div className="text-3xl font-bold text-cinnamon dark:text-[#e6bf9f]">
                                 {stats.totalBoxes}
                             </div>
                             <p className="text-xs text-muted-foreground">
@@ -211,17 +211,17 @@ const TransactionsPage: React.FC<Props> = ({
                         </CardContent>
                     </Card>
 
-                    <Card className="border-t-4 border-t-emerald-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-roast bg-card shadow-sm">
                         <CardContent className="p-5 space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Completed
                                 </span>
-                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-roast/10 text-roast">
                                     <CheckCircle2 className="h-4 w-4" />
                                 </div>
                             </div>
-                            <div className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">
+                            <div className="text-3xl font-bold text-roast dark:text-[#e6cfbc]">
                                 {stats.completedCount}
                             </div>
                             <p className="text-xs text-muted-foreground">
@@ -230,17 +230,17 @@ const TransactionsPage: React.FC<Props> = ({
                         </CardContent>
                     </Card>
 
-                    <Card className="border-t-4 border-t-amber-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-caramel bg-card shadow-sm">
                         <CardContent className="p-5 space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Pending / Active
                                 </span>
-                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-500">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-caramel/10 text-caramel">
                                     <Clock className="h-4 w-4" />
                                 </div>
                             </div>
-                            <div className="text-3xl font-bold text-amber-600 dark:text-amber-400">
+                            <div className="text-3xl font-bold text-caramel dark:text-[#efc492]">
                                 {stats.activeCount}
                             </div>
                             <p className="text-xs text-muted-foreground">
@@ -342,7 +342,7 @@ const TransactionsPage: React.FC<Props> = ({
                                                             item.id,
                                                         ).url
                                                     }
-                                                    className="text-blue-500 hover:underline"
+                                                    className="text-[#7c4421] hover:underline"
                                                 >
                                                     {item.order_number}
                                                 </Link>
@@ -376,14 +376,14 @@ const TransactionsPage: React.FC<Props> = ({
                                                                         className={`h-2 w-2 rounded-full ${
                                                                             orderItem.status ===
                                                                             "completed"
-                                                                                ? "bg-emerald-500"
+                                                                                ? "bg-roast"
                                                                                 : orderItem.status ===
                                                                                     "ready"
-                                                                                  ? "bg-sky-500"
+                                                                                  ? "bg-cinnamon"
                                                                                   : orderItem.status ===
                                                                                       "in-progress"
-                                                                                    ? "bg-amber-500"
-                                                                                    : "bg-zinc-400"
+                                                                                    ? "bg-caramel"
+                                                                                    : "bg-[#cbb092]"
                                                                         }`}
                                                                     />
                                                                     <span className="font-semibold">

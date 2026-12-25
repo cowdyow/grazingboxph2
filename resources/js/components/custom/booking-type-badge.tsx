@@ -13,15 +13,18 @@ const bookingTypeMap: Record<
 > = {
   pickup: {
     label: "Pick Up",
-    className: "bg-yellow-100 text-yellow-800",
+    className:
+      "border-[#d6c09d] bg-[#f2e6cf] text-[#5c3d1e] dark:border-[#7a5b3e]/40 dark:bg-[#7a5b3e]/25 dark:text-[#e8cfa8]",
   },
   customer_booked: {
     label: "Customer Will Book",
-    className: "bg-blue-100 text-blue-800",
+    className:
+      "border-[#cfa889] bg-[#efe0d3] text-[#5a2f1a] dark:border-[#8b4d2e]/40 dark:bg-[#8b4d2e]/25 dark:text-[#e6bf9f]",
   },
   staff_booked: {
     label: "I Will Book",
-    className: "bg-green-100 text-green-800",
+    className:
+      "border-[#b89b87] bg-[#e6d8cc] text-[#230d0b] dark:border-[#6b4c3b]/50 dark:bg-[#4a2c20]/40 dark:text-[#e3cfc0]",
   },
 };
 

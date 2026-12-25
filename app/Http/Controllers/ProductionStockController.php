@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DailyProductionStock;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ProductionStockController extends Controller
 {
@@ -17,17 +18,28 @@ class ProductionStockController extends Controller
         ]);
 
         $date = Carbon::parse($validated['production_date'])->toDateString();
+        $productId = (int) $validated['product_id'];
+        $newQuantity = (int) $validated['ready_quantity'];
+        $errorMessage = null;
 
-        DailyProductionStock::updateOrCreate(
-            [
-                'product_id' => $validated['product_id'],
-                'production_date' => $date,
-            ],
-            [
-                'ready_quantity' => $validated['ready_quantity'],
-            ]
-        );
+        DB::transaction(function () use ($productId, $date, $newQuantity, &$errorMessage) {
+            $stock = DailyProductionStock::lockStockRow($productId, $date);
+            $reserved = DailyProductionStock::reservedQuantity($productId, $date);
 
-        return redirect()->back()->with('success', '   updated.');
+            if ($newQuantity < $reserved) {
+                $errorMessage = "Cannot set Ready Stock to {$newQuantity}: {$reserved} box(es) are already reserved for Ready orders.";
+                return;
+            }
+
+            $stock->update([
+                'ready_quantity' => $newQuantity,
+            ]);
+        });
+
+        if ($errorMessage !== null) {
+            return redirect()->back()->with('error', $errorMessage);
+        }
+
+        return redirect()->back()->with('success', 'Ready stock updated.');
     }
 }

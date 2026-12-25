@@ -55,15 +55,20 @@ class LalamoveRiderController extends Controller
 
         $productCounts = $allDayOrders->groupBy('product_id')->map(function ($items, $productId) use ($stocks) {
             $productName = $items->first()->product->name ?? 'Unknown';
-            $totalQuantity = $items->sum('quantity');
-            $completedQuantity = $items->where('status', 'completed')->sum('quantity');
+            $totalQuantity = (int) $items->sum('quantity');
+            $completedQuantity = (int) $items->filter(fn ($i) => strtolower((string) $i->status) === 'completed')->sum('quantity');
+            $reservedQuantity = (int) $items->filter(fn ($i) => strtolower((string) $i->status) === 'ready')->sum('quantity');
+            $readyQuantity = (int) ($stocks[$productId]->ready_quantity ?? 0);
+            $availableQuantity = max(0, $readyQuantity - $reservedQuantity);
 
             return [
                 'product_id' => $productId,
                 'product_name' => $productName,
                 'total_quantity' => $totalQuantity,
                 'completed_quantity' => $completedQuantity,
-                'ready_quantity' => $stocks[$productId]->ready_quantity ?? 0,
+                'ready_quantity' => $readyQuantity,
+                'reserved_quantity' => $reservedQuantity,
+                'available_quantity' => $availableQuantity,
             ];
         })->values();
 
@@ -163,36 +168,79 @@ class LalamoveRiderController extends Controller
 
     public function updateStatus(Request $request, OrderItem $orderItem)
     {
-        DB::transaction(function () use ($request, $orderItem) {
-            // Update the order item status
-            $orderItem->update([
-                'status' => $request->status,
-            ]);
+        $validated = $request->validate([
+            'status' => 'required|in:pending,in-progress,ready,completed',
+        ]);
 
-            if ($request->status == 'completed') {
-                $orderItem->update([
-                    'picked_up_at' => now(),
-                ]);
+        $newStatus = strtolower($validated['status']);
+        $errorMessage = null;
+
+        DB::transaction(function () use ($orderItem, $newStatus, &$errorMessage) {
+            $item = OrderItem::with('product')->whereKey($orderItem->id)->lockForUpdate()->firstOrFail();
+            $oldStatus = strtolower((string) $item->status);
+
+            if ($oldStatus === $newStatus) {
+                return;
             }
 
-            // Get the transaction
-            $transaction = $orderItem->transaction;
+            $qty = (int) $item->quantity;
+            $date = Carbon::parse($item->delivery_date)->toDateString();
+            $productName = $item->product->name ?? 'item';
 
-            // Get all order items of this transaction
-            $orderItems = $transaction->orderItems;
+            if ($newStatus === 'ready' && $oldStatus !== 'completed') {
+                $stock = DailyProductionStock::lockStockRow((int) $item->product_id, $date);
+                $onHand = (int) $stock->ready_quantity;
+                $reserved = DailyProductionStock::reservedQuantity((int) $item->product_id, $date, $item->id);
+                $available = max(0, $onHand - $reserved);
 
-            // Check their statuses
-            if ($orderItems->every(fn($item) => $item->status === 'completed')) {
-                // All completed -> set transaction to Complete
-                $transaction->update(['status' => 'Complete']);
-            } elseif ($orderItems->contains(fn($item) => $item->status === 'completed' || $item->status === 'in-progress')) {
-                // Any completed or in-progress -> set transaction to In-Progress
-                $transaction->update(['status' => 'In-Progress']);
-            } else {
-                // None started -> keep Pending
-                $transaction->update(['status' => 'Pending']);
+                if ($available < $qty) {
+                    $errorMessage = "Cannot mark as Ready: need {$qty} {$productName}, but only {$available} available ({$onHand} in stock, {$reserved} reserved).";
+                    return;
+                }
+            } elseif ($newStatus === 'completed') {
+                $stock = DailyProductionStock::lockStockRow((int) $item->product_id, $date);
+                $onHand = (int) $stock->ready_quantity;
+                $reserved = DailyProductionStock::reservedQuantity((int) $item->product_id, $date, $item->id);
+                $available = max(0, $onHand - $reserved);
+
+                if ($oldStatus === 'ready') {
+                    if ($onHand < $qty) {
+                        $errorMessage = "Cannot mark as Completed: need {$qty} {$productName} in stock, but only {$onHand} on hand.";
+                        return;
+                    }
+                } elseif ($available < $qty) {
+                    $errorMessage = "Cannot mark as Completed: need {$qty} {$productName}, but only {$available} available ({$onHand} in stock, {$reserved} reserved).";
+                    return;
+                }
+            }
+
+            $updates = ['status' => $newStatus];
+            if ($newStatus === 'completed') {
+                $updates['picked_up_at'] = now();
+            }
+
+            $item->update($updates);
+
+            // Sync parent transaction status
+            $transaction = $item->transaction;
+            if ($transaction) {
+                $orderItems = $transaction->orderItems()->get();
+
+                if ($orderItems->every(fn ($i) => strtolower((string) $i->status) === 'completed')) {
+                    $transaction->update(['status' => 'Complete']);
+                } elseif ($orderItems->contains(fn ($i) => in_array(strtolower((string) $i->status), ['completed', 'in-progress', 'ready'], true))) {
+                    $transaction->update(['status' => 'In-Progress']);
+                } else {
+                    $transaction->update(['status' => 'Pending']);
+                }
             }
         });
+
+        if ($errorMessage !== null) {
+            return redirect()
+                ->back()
+                ->with('error', $errorMessage);
+        }
 
         return redirect()
             ->back()

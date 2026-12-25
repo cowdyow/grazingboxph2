@@ -118,45 +118,45 @@ type Props = {
 function getEventColors(item: OrderItemTypes) {
     if (item.is_urgent && item.status !== 'completed') {
         return {
-            backgroundColor: '#dc2626',
-            borderColor: '#b91c1c',
-            textColor: '#ffffff',
+            backgroundColor: '#7a271a',
+            borderColor: '#5f1c12',
+            textColor: '#FFFDF8',
         };
     }
 
     switch (item.status) {
         case 'completed':
             return {
-                backgroundColor: '#10b981',
-                borderColor: '#059669',
-                textColor: '#ffffff',
+                backgroundColor: '#4a2c20',
+                borderColor: '#230d0b',
+                textColor: '#FFFDF8',
             };
         case 'ready':
             return {
-                backgroundColor: '#0ea5e9',
-                borderColor: '#0284c7',
-                textColor: '#ffffff',
+                backgroundColor: '#8b4d2e',
+                borderColor: '#6b381f',
+                textColor: '#FFFDF8',
             };
         case 'in-progress':
             return {
-                backgroundColor: '#f59e0b',
-                borderColor: '#d97706',
-                textColor: '#18181b',
+                backgroundColor: '#b37336',
+                borderColor: '#8f5925',
+                textColor: '#FFFDF8',
             };
         default:
             return {
-                backgroundColor: '#6366f1',
-                borderColor: '#4f46e5',
-                textColor: '#ffffff',
+                backgroundColor: '#cbb092',
+                borderColor: '#ab8e6f',
+                textColor: '#230d0b',
             };
     }
 }
 
 const topProductColors = [
-    'bg-violet-500',
-    'bg-emerald-500',
-    'bg-sky-500',
-    'bg-amber-500',
+    'bg-roast',
+    'bg-cinnamon',
+    'bg-caramel',
+    'bg-walnut',
 ];
 
 export default function Dashboard({
@@ -250,10 +250,10 @@ export default function Dashboard({
             <Head title="Dashboard" />
 
             <div className="space-y-6">
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 rounded-2xl border border-l-4 border-l-violet-500 bg-card p-6 shadow-md">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 rounded-2xl border border-l-4 border-l-roast bg-card p-6 shadow-md">
                     <div className="space-y-2.5 max-w-2xl">
                         <div className="flex flex-wrap items-center gap-2.5">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-500">
+                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-roast/10 text-roast dark:text-[#e6cfbc]">
                                 <Sparkles className="h-5 w-5" />
                             </div>
                             <h1 className="text-2xl font-bold tracking-tight">
@@ -263,12 +263,12 @@ export default function Dashboard({
                                 variant="secondary"
                                 className="gap-1.5 font-medium"
                             >
-                                <CalendarDays className="h-3.5 w-3.5 text-violet-500" />
+                                <CalendarDays className="h-3.5 w-3.5 text-cinnamon" />
                                 {todayFormatted}
                             </Badge>
                         </div>
                         {dailyQuote && (
-                            <blockquote className="border-l-2 border-violet-500/50 pl-3 text-sm italic text-muted-foreground">
+                            <blockquote className="border-l-2 border-cinnamon/50 pl-3 text-sm italic text-muted-foreground">
                                 &ldquo;{dailyQuote.text}&rdquo;{' '}
                                 <span className="font-semibold not-italic text-foreground">
                                     &mdash; {dailyQuote.reference}
@@ -280,7 +280,7 @@ export default function Dashboard({
                     <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                         <Button variant="outline" asChild>
                             <Link href={conversations.index().url}>
-                                <Bot className="mr-2 h-4 w-4 text-emerald-500" />
+                                <Bot className="mr-2 h-4 w-4 text-cinnamon" />
                                 AI Chat
                             </Link>
                         </Button>
@@ -297,21 +297,21 @@ export default function Dashboard({
                 {/* 4 Subtle KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     {/* Today's & Monthly Sales */}
-                    <Card className="border-t-4 border-t-emerald-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-roast bg-card shadow-sm">
                         <CardContent className="p-5 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Today&apos;s Sales
                                 </span>
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-roast/10 text-roast dark:text-[#e6cfbc]">
                                     <PhilippinePeso className="h-5 w-5" />
                                 </div>
                             </div>
-                            <div className="text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+                            <div className="text-3xl font-bold tracking-tight text-roast dark:text-[#e6cfbc]">
                                 ₱{Number(dashboardCount.todaySales).toLocaleString()}
                             </div>
                             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                <TrendingUp className="h-3.5 w-3.5 text-emerald-500" />
+                                <TrendingUp className="h-3.5 w-3.5 text-cinnamon" />
                                 <span>
                                     This Month:{' '}
                                     <strong className="text-foreground">
@@ -326,13 +326,13 @@ export default function Dashboard({
                     </Card>
 
                     {/* Today's Boxes & Completion */}
-                    <Card className="border-t-4 border-t-indigo-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-walnut bg-card shadow-sm">
                         <CardContent className="p-5 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Today&apos;s Fulfillment
                                 </span>
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-walnut/10 text-walnut dark:text-[#dec7b6]">
                                     <PackageCheck className="h-5 w-5" />
                                 </div>
                             </div>
@@ -347,7 +347,7 @@ export default function Dashboard({
                             </div>
                             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                                 <div
-                                    className="h-full rounded-full bg-indigo-500 transition-all"
+                                    className="h-full rounded-full bg-walnut transition-all"
                                     style={{ width: `${completionPct}%` }}
                                 />
                             </div>
@@ -361,18 +361,18 @@ export default function Dashboard({
                                 date: dashboardCount.tomorrowDate,
                             })
                         }
-                        className="cursor-pointer border-t-4 border-t-sky-500 bg-card shadow-sm transition hover:bg-muted/30"
+                        className="cursor-pointer border-t-4 border-t-cinnamon bg-card shadow-sm transition hover:bg-muted/30"
                     >
                         <CardContent className="p-5 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Tomorrow&apos;s Prep
                                 </span>
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cinnamon/10 text-cinnamon dark:text-[#e6bf9f]">
                                     <CalendarClock className="h-5 w-5" />
                                 </div>
                             </div>
-                            <div className="text-3xl font-bold tracking-tight text-sky-600 dark:text-sky-400">
+                            <div className="text-3xl font-bold tracking-tight text-cinnamon dark:text-[#e6bf9f]">
                                 {dashboardCount.tomorrowBoxes} Boxes
                             </div>
                             <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -383,7 +383,7 @@ export default function Dashboard({
                                         : 'orders'}{' '}
                                     scheduled
                                 </span>
-                                <span className="font-medium text-sky-500">
+                                <span className="font-medium text-cinnamon">
                                     View &rarr;
                                 </span>
                             </div>
@@ -394,8 +394,8 @@ export default function Dashboard({
                     <Card
                         className={`border-t-4 bg-card shadow-sm ${
                             dashboardCount.urgentCount > 0
-                                ? 'border-t-rose-500'
-                                : 'border-t-amber-500'
+                                ? 'border-t-mahogany'
+                                : 'border-t-caramel'
                         }`}
                     >
                         <CardContent className="p-5 space-y-3">
@@ -403,8 +403,8 @@ export default function Dashboard({
                                 <span
                                     className={`text-xs font-semibold uppercase tracking-wider ${
                                         dashboardCount.urgentCount > 0
-                                            ? 'text-red-500'
-                                            : 'text-amber-600 dark:text-amber-400'
+                                            ? 'text-mahogany dark:text-[#e6a496]'
+                                            : 'text-caramel dark:text-[#efc492]'
                                     }`}
                                 >
                                     Priority &amp; Ready Stock
@@ -412,8 +412,8 @@ export default function Dashboard({
                                 <div
                                     className={`flex h-9 w-9 items-center justify-center rounded-xl ${
                                         dashboardCount.urgentCount > 0
-                                            ? 'bg-red-500/15 text-red-500'
-                                            : 'bg-amber-500/15 text-amber-500'
+                                            ? 'bg-mahogany/15 text-mahogany'
+                                            : 'bg-caramel/15 text-caramel'
                                     }`}
                                 >
                                     <AlertTriangle className="h-5 w-5" />
@@ -423,7 +423,7 @@ export default function Dashboard({
                                 <span
                                     className={`text-3xl font-bold tracking-tight ${
                                         dashboardCount.urgentCount > 0
-                                            ? 'text-red-500'
+                                            ? 'text-mahogany dark:text-[#e6a496]'
                                             : ''
                                     }`}
                                 >
@@ -432,7 +432,7 @@ export default function Dashboard({
                             </div>
                             <div className="text-xs text-muted-foreground">
                                 Ready on table today:{' '}
-                                <strong className="text-emerald-500">
+                                <strong className="text-cinnamon dark:text-[#e6bf9f]">
                                     {dashboardCount.readyStockTotal} boxes
                                 </strong>
                             </div>
@@ -485,7 +485,7 @@ export default function Dashboard({
                                                 key={product.product_id}
                                                 className={`rounded-xl border p-3 transition ${
                                                     isDone
-                                                        ? 'border-emerald-500/40 bg-emerald-500/10'
+                                                        ? 'border-roast/40 bg-roast/10'
                                                         : 'bg-muted/30 hover:bg-muted/50'
                                                 }`}
                                             >
@@ -501,7 +501,7 @@ export default function Dashboard({
                                                         }
                                                         className={
                                                             isDone
-                                                                ? 'bg-emerald-600 text-white'
+                                                                ? 'bg-roast text-ivory'
                                                                 : ''
                                                         }
                                                     >
@@ -512,7 +512,7 @@ export default function Dashboard({
                                                 <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
                                                     <span>
                                                         Ready:{' '}
-                                                        <strong className="text-emerald-500">
+                                                        <strong className="text-cinnamon dark:text-[#e6bf9f]">
                                                             {ready}
                                                         </strong>
                                                     </span>
@@ -599,8 +599,8 @@ export default function Dashboard({
                                     <span>Today&apos;s Delivery Mix</span>
                                 </div>
                                 <div className="grid grid-cols-3 gap-2 text-center">
-                                    <div className="rounded-lg bg-emerald-500/10 p-2">
-                                        <div className="text-sm font-bold text-emerald-500">
+                                    <div className="rounded-lg bg-roast/10 p-2">
+                                        <div className="text-sm font-bold text-roast dark:text-[#e6cfbc]">
                                             {
                                                 dashboardCount.bookingMix
                                                     .staff_booked
@@ -610,8 +610,8 @@ export default function Dashboard({
                                             We Book
                                         </div>
                                     </div>
-                                    <div className="rounded-lg bg-sky-500/10 p-2">
-                                        <div className="text-sm font-bold text-sky-500">
+                                    <div className="rounded-lg bg-cinnamon/12 p-2">
+                                        <div className="text-sm font-bold text-cinnamon dark:text-[#e6bf9f]">
                                             {
                                                 dashboardCount.bookingMix
                                                     .customer_booked
@@ -621,8 +621,8 @@ export default function Dashboard({
                                             Customer
                                         </div>
                                     </div>
-                                    <div className="rounded-lg bg-amber-500/10 p-2">
-                                        <div className="text-sm font-bold text-amber-500">
+                                    <div className="rounded-lg bg-caramel/12 p-2">
+                                        <div className="text-sm font-bold text-caramel dark:text-[#efc492]">
                                             {dashboardCount.bookingMix.pickup}
                                         </div>
                                         <div className="text-[10px] text-muted-foreground">
@@ -634,10 +634,10 @@ export default function Dashboard({
                         </CardContent>
                     </Card>
                     {/* Expenses Overview & Quick Log Card */}
-                    <Card className="flex flex-col justify-between border-t-4 border-t-rose-500 bg-card shadow-sm">
+                    <Card className="flex flex-col justify-between border-t-4 border-t-mahogany bg-card shadow-sm">
                         <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
                             <div className="flex items-center gap-2">
-                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-500">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-mahogany/10 text-mahogany dark:text-[#e6a496]">
                                     <Receipt className="h-4 w-4" />
                                 </div>
                                 <div>
@@ -646,7 +646,7 @@ export default function Dashboard({
                                     </CardTitle>
                                     <p className="text-[11px] text-muted-foreground">
                                         Today:{' '}
-                                        <strong className="text-rose-500">
+                                        <strong className="text-mahogany dark:text-[#e6a496]">
                                             ₱
                                             {Number(
                                                 dashboardCount.todayExpenses ??
@@ -704,7 +704,7 @@ export default function Dashboard({
                                                     )}
                                                 </span>
                                             </div>
-                                            <span className="ml-2 shrink-0 font-bold text-rose-500">
+                                            <span className="ml-2 shrink-0 font-bold text-mahogany dark:text-[#e6a496]">
                                                 ₱
                                                 {Number(
                                                     exp.price,
@@ -734,7 +734,7 @@ export default function Dashboard({
                 <Card className="overflow-hidden shadow-sm">
                     <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b pb-4">
                         <div className="flex items-center gap-2.5">
-                            <Package className="h-5 w-5 text-violet-500" />
+                            <Package className="h-5 w-5 text-cinnamon" />
                             <div>
                                 <CardTitle className="text-lg font-bold">
                                     Delivery Calendar
@@ -749,23 +749,23 @@ export default function Dashboard({
                         {/* Status Legend */}
                         <div className="flex flex-wrap items-center gap-3 text-xs">
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-full bg-indigo-500" />
+                                <span className="h-2.5 w-2.5 rounded-full bg-[#cbb092]" />
                                 Pending
                             </span>
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                                <span className="h-2.5 w-2.5 rounded-full bg-[#b37336]" />
                                 Preparing
                             </span>
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
+                                <span className="h-2.5 w-2.5 rounded-full bg-cinnamon" />
                                 Ready
                             </span>
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                                <span className="h-2.5 w-2.5 rounded-full bg-roast" />
                                 Completed
                             </span>
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
+                                <span className="h-2.5 w-2.5 rounded-full bg-mahogany" />
                                 Urgent
                             </span>
                         </div>
@@ -857,7 +857,7 @@ export default function Dashboard({
                                     </SelectContent>
                                 </Select>
                                 {expenseItems.length === 0 && (
-                                    <p className="text-xs text-amber-500">
+                                    <p className="text-xs text-caramel">
                                         No expense names yet.{' '}
                                         <Link
                                             href="/expenses"
@@ -869,7 +869,7 @@ export default function Dashboard({
                                     </p>
                                 )}
                                 {expenseForm.errors.expense_item_id && (
-                                    <p className="text-xs text-red-500">
+                                    <p className="text-xs text-mahogany">
                                         {expenseForm.errors.expense_item_id}
                                     </p>
                                 )}
@@ -891,7 +891,7 @@ export default function Dashboard({
                                     }
                                 />
                                 {expenseForm.errors.price && (
-                                    <p className="text-xs text-red-500">
+                                    <p className="text-xs text-mahogany">
                                         {expenseForm.errors.price}
                                     </p>
                                 )}
@@ -910,7 +910,7 @@ export default function Dashboard({
                                     }
                                 />
                                 {expenseForm.errors.date && (
-                                    <p className="text-xs text-red-500">
+                                    <p className="text-xs text-mahogany">
                                         {expenseForm.errors.date}
                                     </p>
                                 )}

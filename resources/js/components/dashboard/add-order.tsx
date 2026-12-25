@@ -1,11 +1,11 @@
-import { 
-  AlertDialog, 
-  AlertDialogCancel, 
-  AlertDialogContent, 
-  AlertDialogFooter, 
-  AlertDialogHeader, 
-  AlertDialogTitle, 
-  AlertDialogTrigger 
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -128,12 +128,12 @@ export default function AddOrder({
         source: "Facebook",
         items: [
             {
-            product_id: null,
-            quantity: 1,
-            delivery_date: "",
-            booking_type: "staff_booked",
-            delivery_address: "",
-            memo: "",
+                product_id: null,
+                quantity: 1,
+                delivery_date: "",
+                booking_type: "customer_booked",
+                delivery_address: "",
+                memo: "",
             },
         ],
     });
@@ -174,33 +174,33 @@ export default function AddOrder({
                     (contactNumber && String(c.phone ?? "") === contactNumber) ||
                     (customerName &&
                         String(c.name ?? "").toLowerCase() ===
-                            customerName.toLowerCase()),
+                        customerName.toLowerCase()),
             );
 
             const defaultBookingType = mapBookingType(initialData.delivery_method);
             const parsedItems: OrderItem[] =
                 initialData.orders && initialData.orders.length > 0
                     ? initialData.orders.map((order) => ({
-                          product_id: findProductId(order.product_name, products),
-                          quantity: order.quantity && order.quantity > 0 ? order.quantity : 1,
-                          delivery_date: formatDeliveryDate(order.delivery_date),
-                          booking_type: defaultBookingType,
-                          delivery_address:
-                              order.delivery_address ??
-                              initialData.pickup_location ??
-                              "",
-                          memo: order.dedication ?? "",
-                      }))
+                        product_id: findProductId(order.product_name, products),
+                        quantity: order.quantity && order.quantity > 0 ? order.quantity : 1,
+                        delivery_date: formatDeliveryDate(order.delivery_date),
+                        booking_type: defaultBookingType,
+                        delivery_address:
+                            order.delivery_address ??
+                            initialData.pickup_location ??
+                            "",
+                        memo: order.dedication ?? "",
+                    }))
                     : [
-                          {
-                              product_id: null,
-                              quantity: 1,
-                              delivery_date: "",
-                              booking_type: defaultBookingType,
-                              delivery_address: initialData.pickup_location ?? "",
-                              memo: "",
-                          },
-                      ];
+                        {
+                            product_id: null,
+                            quantity: 1,
+                            delivery_date: "",
+                            booking_type: defaultBookingType,
+                            delivery_address: initialData.pickup_location ?? "",
+                            memo: "",
+                        },
+                    ];
 
             setCopyAddress(parsedItems.map(() => false));
             setData({
@@ -345,7 +345,7 @@ export default function AddOrder({
                         String(customer.phone ?? "") === contactNumber) ||
                     (customerName &&
                         String(customer.name ?? "").toLowerCase() ===
-                            customerName.toLowerCase()),
+                        customerName.toLowerCase()),
             );
 
             const bookingType = mapBookingType(parsed.delivery_method);
@@ -398,436 +398,436 @@ export default function AddOrder({
 
     return (
         <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-        {!hideTrigger && (
-            <AlertDialogTrigger asChild>
-                <Button>
-                    <PlusIcon className="mr-2" /> Add Order
-                </Button>
-            </AlertDialogTrigger>
-        )}
+            {!hideTrigger && (
+                <AlertDialogTrigger asChild>
+                    <Button>
+                        <PlusIcon className="mr-2" /> Add Order
+                    </Button>
+                </AlertDialogTrigger>
+            )}
 
-        <AlertDialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
-            <AlertDialogHeader>
-                <AlertDialogTitle className="text-xl font-bold">
-                    Add New Order
-                </AlertDialogTitle>
-            </AlertDialogHeader>
+            <AlertDialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="text-xl font-bold">
+                        Add New Order
+                    </AlertDialogTitle>
+                </AlertDialogHeader>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
-                {/* ORDER MESSAGE PARSER */}
-                <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                        <ClipboardPasteIcon className="h-4 w-4" />
-                        <span>Paste Order Message</span>
-                    </div>
-
-                    <Textarea
-                        value={orderMessage}
-                        onChange={(e) => setOrderMessage(e.target.value)}
-                        placeholder="Paste the customer's order message here..."
-                        rows={5}
-                        className="resize-y"
-                    />
-
-                    <div className="flex justify-end">
-                        <Button
-                            type="button"
-                            onClick={handleParseMessage}
-                            disabled={parsing || !orderMessage.trim()}
-                        >
-                            {parsing ? (
-                                <>
-                                    <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                                    Parsing...
-                                </>
-                            ) : (
-                                <>
-                                    <ClipboardPasteIcon className="mr-2 h-4 w-4" />
-                                    Parse Message
-                                </>
-                            )}
-                        </Button>
-                    </div>
-                </div>
-                {/* CUSTOMER DETAILS */}
-                <div className="rounded-xl border bg-muted/20 p-4 space-y-4">
-                
-                    <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                        <UserIcon className="h-4 w-4" />
-                        <span>Customer Details</span>
-                    </div>
-
-                    <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                            <Label required>Customer Username</Label>
-                            <Combobox
-                                type="single"
-                                inputValue={data.username ?? ""}
-                                onInputValueChange={handleSearch}
-                                onValueChange={handleSelect}
-                                shouldFilter={false}
-                            >
-                                <ComboboxInput placeholder="Search username, name, or phone..." />
-                                <ComboboxContent>
-                                    {filtered.length === 0 ? (
-                                        <ComboboxEmpty>No customers found.</ComboboxEmpty>
-                                    ) : (
-                                        <ComboboxGroup heading="Customers">
-                                            {filtered
-                                                .filter((c) => Boolean(c.username))
-                                                .map((c) => (
-                                                    <ComboboxItem
-                                                        key={c.id}
-                                                        value={String(c.username)}
-                                                    >
-                                                        {`${c.username}${c.name ? ` (${c.name})` : ""}`}
-                                                    </ComboboxItem>
-                                                ))}
-                                        </ComboboxGroup>
-                                    )}
-                                </ComboboxContent>
-                            </Combobox>
-                            {errors.username && (
-                                <p className="text-red-500 text-xs">{errors.username}</p>
-                            )}
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label>Full Name</Label>
-                            <Input
-                                value={data.name}
-                                onChange={(e) => setData("name", e.target.value)}
-                                placeholder="Enter customer name"
-                            />
-                            {errors.name && (
-                                <p className="text-red-500 text-xs">{errors.name}</p>
-                            )}
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label>Phone</Label>
-                            <Input
-                                value={data.phone}
-                                onChange={(e) => setData("phone", e.target.value)}
-                                placeholder="e.g. 09171234567"
-                            />
-                            {errors.phone && (
-                                <p className="text-red-500 text-xs">{errors.phone}</p>
-                            )}
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label required>Source</Label>
-                            <Select
-                                value={data.source}
-                                onValueChange={(value) => setData("source", value)}
-                            >
-                                <SelectTrigger className="w-full">
-                                    <SelectValue placeholder="Select Source" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Facebook">Facebook</SelectItem>
-                                    <SelectItem value="Instagram">Instagram</SelectItem>
-                                    <SelectItem value="Tiktok">Tiktok</SelectItem>
-                                    <SelectItem value="Walk-in">Walk-in</SelectItem>
-                                    <SelectItem value="Other">Other</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            {errors.source && (
-                                <p className="text-red-500 text-xs">{errors.source}</p>
-                            )}
-                        </div>
-
-                        <div className="sm:col-span-2 space-y-1.5">
-                            <Label>Customer Address</Label>
-                            <Input
-                                value={data.address}
-                                onChange={(e) => setData("address", e.target.value)}
-                                placeholder="Enter customer address"
-                            />
-                            {errors.address && (
-                                <p className="text-red-500 text-xs">{errors.address}</p>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                {/* ORDER ITEMS */}
-                <div className="space-y-3">
-                    <div className="flex items-center justify-between">
+                <form onSubmit={handleSubmit} className="space-y-6">
+                    {/* ORDER MESSAGE PARSER */}
+                    <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
                         <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                            <PackageIcon className="h-4 w-4" />
-                            <span>Order Items ({data.items.length})</span>
+                            <ClipboardPasteIcon className="h-4 w-4" />
+                            <span>Paste Order Message</span>
                         </div>
-                        <Button type="button" variant="secondary" size="sm" onClick={addItem}>
-                            <PlusIcon className="mr-1.5 h-4 w-4" />
-                            Add Item
-                        </Button>
+
+                        <Textarea
+                            value={orderMessage}
+                            onChange={(e) => setOrderMessage(e.target.value)}
+                            placeholder="Paste the customer's order message here..."
+                            rows={5}
+                            className="resize-y"
+                        />
+
+                        <div className="flex justify-end">
+                            <Button
+                                type="button"
+                                onClick={handleParseMessage}
+                                disabled={parsing || !orderMessage.trim()}
+                            >
+                                {parsing ? (
+                                    <>
+                                        <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
+                                        Parsing...
+                                    </>
+                                ) : (
+                                    <>
+                                        <ClipboardPasteIcon className="mr-2 h-4 w-4" />
+                                        Parse Message
+                                    </>
+                                )}
+                            </Button>
+                        </div>
+                    </div>
+                    {/* CUSTOMER DETAILS */}
+                    <div className="rounded-xl border bg-muted/20 p-4 space-y-4">
+
+                        <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                            <UserIcon className="h-4 w-4" />
+                            <span>Customer Details</span>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                                <Label required>Customer Username</Label>
+                                <Combobox
+                                    type="single"
+                                    inputValue={data.username ?? ""}
+                                    onInputValueChange={handleSearch}
+                                    onValueChange={handleSelect}
+                                    shouldFilter={false}
+                                >
+                                    <ComboboxInput placeholder="Search username, name, or phone..." />
+                                    <ComboboxContent>
+                                        {filtered.length === 0 ? (
+                                            <ComboboxEmpty>No customers found.</ComboboxEmpty>
+                                        ) : (
+                                            <ComboboxGroup heading="Customers">
+                                                {filtered
+                                                    .filter((c) => Boolean(c.username))
+                                                    .map((c) => (
+                                                        <ComboboxItem
+                                                            key={c.id}
+                                                            value={String(c.username)}
+                                                        >
+                                                            {`${c.username}${c.name ? ` (${c.name})` : ""}`}
+                                                        </ComboboxItem>
+                                                    ))}
+                                            </ComboboxGroup>
+                                        )}
+                                    </ComboboxContent>
+                                </Combobox>
+                                {errors.username && (
+                                    <p className="text-mahogany text-xs">{errors.username}</p>
+                                )}
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label>Full Name</Label>
+                                <Input
+                                    value={data.name}
+                                    onChange={(e) => setData("name", e.target.value)}
+                                    placeholder="Enter customer name"
+                                />
+                                {errors.name && (
+                                    <p className="text-mahogany text-xs">{errors.name}</p>
+                                )}
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label>Phone</Label>
+                                <Input
+                                    value={data.phone}
+                                    onChange={(e) => setData("phone", e.target.value)}
+                                    placeholder="e.g. 09171234567"
+                                />
+                                {errors.phone && (
+                                    <p className="text-mahogany text-xs">{errors.phone}</p>
+                                )}
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label required>Source</Label>
+                                <Select
+                                    value={data.source}
+                                    onValueChange={(value) => setData("source", value)}
+                                >
+                                    <SelectTrigger className="w-full">
+                                        <SelectValue placeholder="Select Source" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="Facebook">Facebook</SelectItem>
+                                        <SelectItem value="Instagram">Instagram</SelectItem>
+                                        <SelectItem value="Tiktok">Tiktok</SelectItem>
+                                        <SelectItem value="Walk-in">Walk-in</SelectItem>
+                                        <SelectItem value="Other">Other</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                {errors.source && (
+                                    <p className="text-mahogany text-xs">{errors.source}</p>
+                                )}
+                            </div>
+
+                            {/* <div className="sm:col-span-2 space-y-1.5">
+                                <Label>Customer Address</Label>
+                                <Input
+                                    value={data.address}
+                                    onChange={(e) => setData("address", e.target.value)}
+                                    placeholder="Enter customer address"
+                                />
+                                {errors.address && (
+                                    <p className="text-mahogany text-xs">{errors.address}</p>
+                                )}
+                            </div> */}
+                        </div>
                     </div>
 
-                    <div className="space-y-4">
-                        {data.items.map((item, index) => {
-                            const selectedProduct = products.find(
-                                (p) => p.id === item.product_id,
-                            );
-                            const lineSubtotal = selectedProduct
-                                ? Number(selectedProduct.price) * (item.quantity || 0)
-                                : 0;
+                    {/* ORDER ITEMS */}
+                    <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                                <PackageIcon className="h-4 w-4" />
+                                <span>Order Items ({data.items.length})</span>
+                            </div>
+                            <Button type="button" variant="secondary" size="sm" onClick={addItem}>
+                                <PlusIcon className="mr-1.5 h-4 w-4" />
+                                Add Item
+                            </Button>
+                        </div>
 
-                            return (
-                                <div
-                                    key={index}
-                                    className="rounded-xl border bg-card p-4 space-y-4 shadow-sm"
-                                >
-                                    <div className="flex items-center justify-between border-b pb-2.5">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-sm font-semibold">
-                                                Item #{index + 1}
-                                            </span>
-                                            {lineSubtotal > 0 && (
-                                                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-500">
-                                                    ₱{lineSubtotal.toLocaleString()}
+                        <div className="space-y-4">
+                            {data.items.map((item, index) => {
+                                const selectedProduct = products.find(
+                                    (p) => p.id === item.product_id,
+                                );
+                                const lineSubtotal = selectedProduct
+                                    ? Number(selectedProduct.price) * (item.quantity || 0)
+                                    : 0;
+
+                                return (
+                                    <div
+                                        key={index}
+                                        className="rounded-xl border bg-card p-4 space-y-4 shadow-sm"
+                                    >
+                                        <div className="flex items-center justify-between border-b pb-2.5">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-sm font-semibold">
+                                                    Item #{index + 1}
                                                 </span>
-                                            )}
-                                        </div>
-                                        {data.items.length > 1 && (
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-7 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                                onClick={() => removeItem(index)}
-                                            >
-                                                <Trash2Icon className="mr-1 h-3.5 w-3.5" />
-                                                Remove
-                                            </Button>
-                                        )}
-                                    </div>
-
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                        {/* Product */}
-                                        <div className="space-y-1.5">
-                                            <Label required>Product</Label>
-                                            <Select
-                                                value={item.product_id?.toString() ?? ""}
-                                                onValueChange={(val) =>
-                                                    updateItem(index, "product_id", Number(val))
-                                                }
-                                            >
-                                                <SelectTrigger className="w-full">
-                                                    <SelectValue placeholder="Select a product" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {products.map((product) => (
-                                                        <SelectItem
-                                                            key={product.id}
-                                                            value={product.id.toString()}
-                                                        >
-                                                            {product.name} — ₱{product.price}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                            {errors[`items.${index}.product_id`] && (
-                                                <p className="text-red-500 text-xs">
-                                                    {errors[`items.${index}.product_id`]}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        {/* Quantity */}
-                                        <div className="space-y-1.5">
-                                            <Label required>Quantity</Label>
-                                            <div className="flex items-center gap-1.5">
+                                                {lineSubtotal > 0 && (
+                                                    <span className="rounded-full bg-roast/15 px-2.5 py-0.5 text-xs font-medium text-roast">
+                                                        ₱{lineSubtotal.toLocaleString()}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {data.items.length > 1 && (
                                                 <Button
                                                     type="button"
-                                                    variant="outline"
-                                                    size="icon"
-                                                    className="h-9 w-9 shrink-0"
-                                                    onClick={() =>
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-7 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                    onClick={() => removeItem(index)}
+                                                >
+                                                    <Trash2Icon className="mr-1 h-3.5 w-3.5" />
+                                                    Remove
+                                                </Button>
+                                            )}
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            {/* Product */}
+                                            <div className="space-y-1.5">
+                                                <Label required>Product</Label>
+                                                <Select
+                                                    value={item.product_id?.toString() ?? ""}
+                                                    onValueChange={(val) =>
+                                                        updateItem(index, "product_id", Number(val))
+                                                    }
+                                                >
+                                                    <SelectTrigger className="w-full">
+                                                        <SelectValue placeholder="Select a product" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {products.map((product) => (
+                                                            <SelectItem
+                                                                key={product.id}
+                                                                value={product.id.toString()}
+                                                            >
+                                                                {product.name} — ₱{product.price}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                {errors[`items.${index}.product_id`] && (
+                                                    <p className="text-mahogany text-xs">
+                                                        {errors[`items.${index}.product_id`]}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* Quantity */}
+                                            <div className="space-y-1.5">
+                                                <Label required>Quantity</Label>
+                                                <div className="flex items-center gap-1.5">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="icon"
+                                                        className="h-9 w-9 shrink-0"
+                                                        onClick={() =>
+                                                            updateItem(
+                                                                index,
+                                                                "quantity",
+                                                                Math.max(1, (item.quantity || 1) - 1),
+                                                            )
+                                                        }
+                                                        disabled={item.quantity <= 1}
+                                                    >
+                                                        <MinusIcon className="h-3.5 w-3.5" />
+                                                    </Button>
+                                                    <Input
+                                                        type="number"
+                                                        min={1}
+                                                        value={item.quantity}
+                                                        onChange={(e) =>
+                                                            updateItem(
+                                                                index,
+                                                                "quantity",
+                                                                Math.max(1, Number(e.target.value)),
+                                                            )
+                                                        }
+                                                        className="text-center"
+                                                    />
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="icon"
+                                                        className="h-9 w-9 shrink-0"
+                                                        onClick={() =>
+                                                            updateItem(
+                                                                index,
+                                                                "quantity",
+                                                                (item.quantity || 1) + 1,
+                                                            )
+                                                        }
+                                                    >
+                                                        <PlusIcon className="h-3.5 w-3.5" />
+                                                    </Button>
+                                                </div>
+                                                {errors[`items.${index}.quantity`] && (
+                                                    <p className="text-mahogany text-xs">
+                                                        {errors[`items.${index}.quantity`]}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* Delivery Date */}
+                                            <div className="space-y-1.5">
+                                                <Label required>Delivery Date &amp; Time</Label>
+                                                <Input
+                                                    type="datetime-local"
+                                                    step={3600}
+                                                    value={item.delivery_date}
+                                                    onChange={(e) => {
+                                                        const value = e.target.value;
+                                                        if (!value) {
+                                                            updateItem(index, "delivery_date", "");
+                                                            return;
+                                                        }
+                                                        const [date, time] = value.split("T");
+                                                        const hour = time?.split(":")[0] ?? "09";
                                                         updateItem(
                                                             index,
-                                                            "quantity",
-                                                            Math.max(1, (item.quantity || 1) - 1),
-                                                        )
+                                                            "delivery_date",
+                                                            `${date}T${hour}:00`,
+                                                        );
+                                                    }}
+                                                />
+                                                {errors[`items.${index}.delivery_date`] && (
+                                                    <p className="text-mahogany text-xs">
+                                                        {errors[`items.${index}.delivery_date`]}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* Booking Type */}
+                                            <div className="space-y-1.5">
+                                                <Label required>Booking Type</Label>
+                                                <Select
+                                                    value={item.booking_type ?? ""}
+                                                    onValueChange={(value) =>
+                                                        updateItem(index, "booking_type", value)
                                                     }
-                                                    disabled={item.quantity <= 1}
                                                 >
-                                                    <MinusIcon className="h-3.5 w-3.5" />
-                                                </Button>
+                                                    <SelectTrigger className="w-full">
+                                                        <SelectValue placeholder="Select booking type" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="pickup">Pick Up</SelectItem>
+                                                        <SelectItem value="customer_booked">
+                                                            Customer Will Book
+                                                        </SelectItem>
+                                                        <SelectItem value="staff_booked">
+                                                            We Will Book
+                                                        </SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                                {errors[`items.${index}.booking_type`] && (
+                                                    <p className="text-mahogany text-xs">
+                                                        {errors[`items.${index}.booking_type`]}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* Delivery Address */}
+                                            <div className="sm:col-span-2 space-y-1.5">
+                                                <Label>Delivery Address</Label>
                                                 <Input
-                                                    type="number"
-                                                    min={1}
-                                                    value={item.quantity}
+                                                    value={item.delivery_address}
                                                     onChange={(e) =>
                                                         updateItem(
                                                             index,
-                                                            "quantity",
-                                                            Math.max(1, Number(e.target.value)),
+                                                            "delivery_address",
+                                                            e.target.value,
                                                         )
                                                     }
-                                                    className="text-center"
+                                                    placeholder="Enter delivery address"
+                                                    disabled={copyAddress[index] === true}
                                                 />
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="icon"
-                                                    className="h-9 w-9 shrink-0"
-                                                    onClick={() =>
-                                                        updateItem(
-                                                            index,
-                                                            "quantity",
-                                                            (item.quantity || 1) + 1,
-                                                        )
-                                                    }
-                                                >
-                                                    <PlusIcon className="h-3.5 w-3.5" />
-                                                </Button>
+                                                {errors[`items.${index}.delivery_address`] && (
+                                                    <p className="text-mahogany text-xs">
+                                                        {errors[`items.${index}.delivery_address`]}
+                                                    </p>
+                                                )}
+                                                <div className="flex items-center gap-2 pt-1">
+                                                    <Checkbox
+                                                        checked={copyAddress[index] === true}
+                                                        onCheckedChange={(checked) => {
+                                                            const temp = [...copyAddress];
+                                                            temp[index] = checked === true;
+                                                            setCopyAddress(temp);
+
+                                                            if (checked) {
+                                                                updateItem(
+                                                                    index,
+                                                                    "delivery_address",
+                                                                    data.address,
+                                                                );
+                                                            } else {
+                                                                updateItem(index, "delivery_address", "");
+                                                            }
+                                                        }}
+                                                    />
+                                                    <Label className="text-xs font-normal text-muted-foreground">
+                                                        Same as customer address
+                                                    </Label>
+                                                </div>
                                             </div>
-                                            {errors[`items.${index}.quantity`] && (
-                                                <p className="text-red-500 text-xs">
-                                                    {errors[`items.${index}.quantity`]}
-                                                </p>
-                                            )}
-                                        </div>
 
-                                        {/* Delivery Date */}
-                                        <div className="space-y-1.5">
-                                            <Label required>Delivery Date &amp; Time</Label>
-                                            <Input
-                                                type="datetime-local"
-                                                step={3600}
-                                                value={item.delivery_date}
-                                                onChange={(e) => {
-                                                    const value = e.target.value;
-                                                    if (!value) {
-                                                        updateItem(index, "delivery_date", "");
-                                                        return;
+                                            {/* Memo / Dedication */}
+                                            <div className="sm:col-span-2 space-y-1.5">
+                                                <Label>Memo / Dedication</Label>
+                                                <Input
+                                                    value={item.memo || ""}
+                                                    onChange={(e) =>
+                                                        updateItem(index, "memo", e.target.value)
                                                     }
-                                                    const [date, time] = value.split("T");
-                                                    const hour = time?.split(":")[0] ?? "09";
-                                                    updateItem(
-                                                        index,
-                                                        "delivery_date",
-                                                        `${date}T${hour}:00`,
-                                                    );
-                                                }}
-                                            />
-                                            {errors[`items.${index}.delivery_date`] && (
-                                                <p className="text-red-500 text-xs">
-                                                    {errors[`items.${index}.delivery_date`]}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        {/* Booking Type */}
-                                        <div className="space-y-1.5">
-                                            <Label required>Booking Type</Label>
-                                            <Select
-                                                value={item.booking_type ?? ""}
-                                                onValueChange={(value) =>
-                                                    updateItem(index, "booking_type", value)
-                                                }
-                                            >
-                                                <SelectTrigger className="w-full">
-                                                    <SelectValue placeholder="Select booking type" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="pickup">Pick Up</SelectItem>
-                                                    <SelectItem value="customer_booked">
-                                                        Customer Will Book
-                                                    </SelectItem>
-                                                    <SelectItem value="staff_booked">
-                                                        We Will Book
-                                                    </SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                            {errors[`items.${index}.booking_type`] && (
-                                                <p className="text-red-500 text-xs">
-                                                    {errors[`items.${index}.booking_type`]}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        {/* Delivery Address */}
-                                        <div className="sm:col-span-2 space-y-1.5">
-                                            <Label>Delivery Address</Label>
-                                            <Input
-                                                value={item.delivery_address}
-                                                onChange={(e) =>
-                                                    updateItem(
-                                                        index,
-                                                        "delivery_address",
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                placeholder="Enter delivery address"
-                                                disabled={copyAddress[index] === true}
-                                            />
-                                            {errors[`items.${index}.delivery_address`] && (
-                                                <p className="text-red-500 text-xs">
-                                                    {errors[`items.${index}.delivery_address`]}
-                                                </p>
-                                            )}
-                                            <div className="flex items-center gap-2 pt-1">
-                                                <Checkbox
-                                                    checked={copyAddress[index] === true}
-                                                    onCheckedChange={(checked) => {
-                                                        const temp = [...copyAddress];
-                                                        temp[index] = checked === true;
-                                                        setCopyAddress(temp);
-
-                                                        if (checked) {
-                                                            updateItem(
-                                                                index,
-                                                                "delivery_address",
-                                                                data.address,
-                                                            );
-                                                        } else {
-                                                            updateItem(index, "delivery_address", "");
-                                                        }
-                                                    }}
+                                                    placeholder="Optional dedication or delivery notes"
                                                 />
-                                                <Label className="text-xs font-normal text-muted-foreground">
-                                                    Same as customer address
-                                                </Label>
                                             </div>
-                                        </div>
-
-                                        {/* Memo / Dedication */}
-                                        <div className="sm:col-span-2 space-y-1.5">
-                                            <Label>Memo / Dedication</Label>
-                                            <Input
-                                                value={item.memo || ""}
-                                                onChange={(e) =>
-                                                    updateItem(index, "memo", e.target.value)
-                                                }
-                                                placeholder="Optional dedication or delivery notes"
-                                            />
                                         </div>
                                     </div>
-                                </div>
-                            );
-                        })}
+                                );
+                            })}
+                        </div>
                     </div>
-                </div>
 
-                <AlertDialogFooter className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t pt-4">
-                    <div className="text-sm text-muted-foreground">
-                        Estimated Total:{" "}
-                        <span className="font-bold text-foreground">
-                            ₱{estimatedTotal.toLocaleString()}
-                        </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <AlertDialogCancel disabled={processing}>Cancel</AlertDialogCancel>
-                        <Button type="submit" disabled={processing}>
-                            {processing ? "Saving..." : "Save Order"}
-                        </Button>
-                    </div>
-                </AlertDialogFooter>
-            </form>
-        </AlertDialogContent>
+                    <AlertDialogFooter className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t pt-4">
+                        <div className="text-sm text-muted-foreground">
+                            Estimated Total:{" "}
+                            <span className="font-bold text-foreground">
+                                ₱{estimatedTotal.toLocaleString()}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <AlertDialogCancel disabled={processing}>Cancel</AlertDialogCancel>
+                            <Button type="submit" disabled={processing}>
+                                {processing ? "Saving..." : "Save Order"}
+                            </Button>
+                        </div>
+                    </AlertDialogFooter>
+                </form>
+            </AlertDialogContent>
         </AlertDialog>
     );
 }

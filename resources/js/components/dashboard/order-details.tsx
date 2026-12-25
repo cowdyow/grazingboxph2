@@ -36,7 +36,7 @@ export default function OrderDetails({ open, onOpenChange, order }: Props) {
         </AlertDialogHeader>
 
         {/* Customer Info */}
-        <section className="mt-4 p-4 rounded-md border border-gray-200">
+        <section className="mt-4 p-4 rounded-md border border-border">
             <h3 className="text-sm font-semibold mb-2">
                 Customer Information
             </h3>
@@ -57,7 +57,7 @@ export default function OrderDetails({ open, onOpenChange, order }: Props) {
             </section>
 
             {/* Order Info */}
-            <section className="mt-4 p-4 rounded-md border border-gray-200">
+            <section className="mt-4 p-4 rounded-md border border-border">
             <h3 className="text-sm font-semibold  mb-2">
                 Order Information
             </h3>

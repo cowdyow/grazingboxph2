@@ -94,11 +94,11 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const barColors = [
-    'bg-rose-500',
-    'bg-amber-500',
-    'bg-indigo-500',
-    'bg-sky-500',
-    'bg-emerald-500',
+    'bg-mahogany',
+    'bg-caramel',
+    'bg-walnut',
+    'bg-cinnamon',
+    'bg-roast',
 ];
 
 export default function ExpensesPage({
@@ -254,7 +254,7 @@ export default function ExpensesPage({
                                             }
                                         />
                                         {itemForm.errors.name && (
-                                            <p className="mt-1 text-xs text-red-500">
+                                            <p className="mt-1 text-xs text-mahogany">
                                                 {itemForm.errors.name}
                                             </p>
                                         )}
@@ -315,17 +315,17 @@ export default function ExpensesPage({
 
                 {/* Top 3 KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <Card className="border-t-4 border-t-rose-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-mahogany bg-card shadow-sm">
                         <CardContent className="p-5 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Total Monthly Expenses
                                 </span>
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/10 text-rose-500">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-mahogany/10 text-mahogany">
                                     <PhilippinePeso className="h-5 w-5" />
                                 </div>
                             </div>
-                            <div className="text-3xl font-bold tracking-tight text-rose-600 dark:text-rose-400">
+                            <div className="text-3xl font-bold tracking-tight text-mahogany dark:text-[#e6a496]">
                                 ₱
                                 {totalExpenses.toLocaleString(undefined, {
                                     minimumFractionDigits: 2,
@@ -338,13 +338,13 @@ export default function ExpensesPage({
                         </CardContent>
                     </Card>
 
-                    <Card className="border-t-4 border-t-indigo-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-walnut bg-card shadow-sm">
                         <CardContent className="p-5 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Entries Logged
                                 </span>
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-walnut/10 text-walnut">
                                     <Receipt className="h-5 w-5" />
                                 </div>
                             </div>
@@ -358,13 +358,13 @@ export default function ExpensesPage({
                         </CardContent>
                     </Card>
 
-                    <Card className="border-t-4 border-t-amber-500 bg-card shadow-sm">
+                    <Card className="border-t-4 border-t-caramel bg-card shadow-sm">
                         <CardContent className="p-5 space-y-3">
                             <div className="flex items-center justify-between">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Highest Expense
                                 </span>
-                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-caramel/10 text-caramel">
                                     <Award className="h-5 w-5" />
                                 </div>
                             </div>
@@ -494,7 +494,7 @@ export default function ExpensesPage({
                                                     {expense.expense_item
                                                         ?.name ?? 'Unknown'}
                                                 </TableCell>
-                                                <TableCell className="text-right font-semibold text-rose-600 dark:text-rose-400">
+                                                <TableCell className="text-right font-semibold text-mahogany dark:text-[#e6a496]">
                                                     ₱
                                                     {Number(
                                                         expense.price,
@@ -630,12 +630,12 @@ export default function ExpensesPage({
                                     </SelectContent>
                                 </Select>
                                 {expenseItems.length === 0 && (
-                                    <p className="text-xs text-amber-500">
+                                    <p className="text-xs text-caramel">
                                         Add an expense name first using &ldquo;Expense Names&rdquo;.
                                     </p>
                                 )}
                                 {expenseForm.errors.expense_item_id && (
-                                    <p className="text-xs text-red-500">
+                                    <p className="text-xs text-mahogany">
                                         {expenseForm.errors.expense_item_id}
                                     </p>
                                 )}
@@ -657,7 +657,7 @@ export default function ExpensesPage({
                                     }
                                 />
                                 {expenseForm.errors.price && (
-                                    <p className="text-xs text-red-500">
+                                    <p className="text-xs text-mahogany">
                                         {expenseForm.errors.price}
                                     </p>
                                 )}
@@ -676,7 +676,7 @@ export default function ExpensesPage({
                                     }
                                 />
                                 {expenseForm.errors.date && (
-                                    <p className="text-xs text-red-500">
+                                    <p className="text-xs text-mahogany">
                                         {expenseForm.errors.date}
                                     </p>
                                 )}

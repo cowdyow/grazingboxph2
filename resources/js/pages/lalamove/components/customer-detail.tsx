@@ -19,7 +19,7 @@ export default function CustomerDetail({ customer }: Props) {
     return (
         <AlertDialog>
             <AlertDialogTrigger asChild>
-                <Button variant="link" className="p-0 text-blue-500">
+                <Button variant="link" className="p-0 text-[#7c4421] hover:text-[#4a2611]">
                 {customer.username} / {customer.name}
                 </Button>
             </AlertDialogTrigger>

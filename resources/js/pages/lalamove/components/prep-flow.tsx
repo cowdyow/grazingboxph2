@@ -30,6 +30,7 @@ type SlotProduct = {
     productName: string;
     total: number;
     completed: number;
+    reserved: number;
     remaining: number;
     stockAllocated: number;
     toMake: number;
@@ -109,6 +110,7 @@ const PrepFlow: React.FC<Props> = ({
             const minutes = parseTimeToMinutes(item.delivery_time);
             const qty = Number(item.quantity || 0);
             const isCompleted = item.status === "completed";
+            const isReserved = item.status === "ready";
             const isUrgentActive = Boolean(item.is_urgent && !isCompleted);
 
             let slot = slotMap.get(label);
@@ -134,6 +136,7 @@ const PrepFlow: React.FC<Props> = ({
             if (existingProduct) {
                 existingProduct.total += qty;
                 if (isCompleted) existingProduct.completed += qty;
+                if (isReserved) existingProduct.reserved += qty;
                 existingProduct.remaining = Math.max(
                     0,
                     existingProduct.total - existingProduct.completed,
@@ -146,6 +149,7 @@ const PrepFlow: React.FC<Props> = ({
                     productName: item.product_name || "Unknown",
                     total: qty,
                     completed,
+                    reserved: isReserved ? qty : 0,
                     remaining: Math.max(0, qty - completed),
                     stockAllocated: 0,
                     toMake: 0,
@@ -154,7 +158,7 @@ const PrepFlow: React.FC<Props> = ({
             }
         }
 
-        // Chronological FIFO allocation of ready stock so earliest deliveries are covered first.
+        // Pass 1: Allocate ready stock to already-reserved ("ready") orders first.
         const stockPool: Record<number, number> = {};
         for (const [productId, qty] of Object.entries(readyStockByProduct)) {
             stockPool[Number(productId)] = Math.max(0, Number(qty || 0));
@@ -164,6 +168,17 @@ const PrepFlow: React.FC<Props> = ({
             (a, b) => a.minutes - b.minutes || a.timeLabel.localeCompare(b.timeLabel),
         );
 
+        for (const raw of sortedRaw) {
+            for (const product of raw.productMap.values()) {
+                if (product.reserved <= 0) continue;
+                const available = stockPool[product.productId] ?? 0;
+                const allocated = Math.min(product.reserved, available);
+                stockPool[product.productId] = available - allocated;
+                product.stockAllocated = allocated;
+            }
+        }
+
+        // Pass 2: Allocate remaining unreserved stock chronologically (FIFO).
         let cumulative = 0;
         let nextPriority = 1;
 
@@ -177,13 +192,20 @@ const PrepFlow: React.FC<Props> = ({
 
             for (const product of products) {
                 const available = stockPool[product.productId] ?? 0;
-                const allocated = Math.min(product.remaining, available);
+                const uncovered = Math.max(
+                    0,
+                    product.remaining - product.stockAllocated,
+                );
+                const allocated = Math.min(uncovered, available);
                 stockPool[product.productId] = available - allocated;
 
-                product.stockAllocated = allocated;
-                product.toMake = Math.max(0, product.remaining - allocated);
+                product.stockAllocated += allocated;
+                product.toMake = Math.max(
+                    0,
+                    product.remaining - product.stockAllocated,
+                );
 
-                stockAllocatedBoxes += allocated;
+                stockAllocatedBoxes += product.stockAllocated;
                 toMakeBoxes += product.toMake;
             }
 
@@ -316,7 +338,7 @@ const PrepFlow: React.FC<Props> = ({
                         </div>
                         <p className="text-xs text-muted-foreground">
                             Work in order from earliest delivery time to latest.
-                            Ready Stock is applied to the earliest slots first.
+                            Reserved (Ready) orders hold stock first, then remaining stock covers the earliest slots.
                             {isFilteredBySearch
                                 ? " Showing schedule for current search results."
                                 : ""}
@@ -375,18 +397,18 @@ const PrepFlow: React.FC<Props> = ({
                 <CardContent className="space-y-5 pt-5">
                     {/* Priority Callout Banner */}
                     {schedule.nextSlot ? (
-                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 rounded-xl border border-caramel/40 bg-caramel/10 p-4">
                             <div className="flex items-start gap-3">
-                                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400">
+                                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-caramel/20 text-caramel dark:text-[#efc492]">
                                     {schedule.nextSlot.hasUrgent ? (
-                                        <AlertTriangle className="h-5 w-5 text-red-500" />
+                                        <AlertTriangle className="h-5 w-5 text-mahogany" />
                                     ) : (
                                         <Flame className="h-5 w-5" />
                                     )}
                                 </div>
                                 <div className="space-y-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-[#6e3e14] dark:text-[#efc492]">
                                             Work Next &mdash; Priority #1
                                         </span>
                                         <Badge
@@ -396,7 +418,7 @@ const PrepFlow: React.FC<Props> = ({
                                             Due {schedule.nextSlot.timeLabel}
                                         </Badge>
                                         {schedule.nextSlot.hasUrgent && (
-                                            <Badge className="bg-red-600 text-white hover:bg-red-600">
+                                            <Badge className="bg-mahogany text-ivory hover:bg-mahogany">
                                                 URGENT
                                             </Badge>
                                         )}
@@ -426,7 +448,7 @@ const PrepFlow: React.FC<Props> = ({
                                             )}
                                     </div>
                                     {schedule.urgentLaterSlot && (
-                                        <p className="text-xs text-red-600 dark:text-red-400">
+                                        <p className="text-xs text-mahogany dark:text-[#e6a496]">
                                             Heads up: there is also an urgent order
                                             at{" "}
                                             <button
@@ -467,11 +489,11 @@ const PrepFlow: React.FC<Props> = ({
                             </Button>
                         </div>
                     ) : (
-                        <div className="flex items-center gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4">
+                        <div className="flex items-center gap-3 rounded-xl border border-roast/40 bg-roast/10 p-4">
                             {schedule.totalStockCovered > 0 ? (
-                                <PackageCheck className="h-5 w-5 shrink-0 text-sky-500" />
+                                <PackageCheck className="h-5 w-5 shrink-0 text-cinnamon" />
                             ) : (
-                                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
+                                <CheckCircle2 className="h-5 w-5 shrink-0 text-roast" />
                             )}
                             <div className="text-sm font-medium">
                                 {schedule.totalStockCovered > 0
@@ -485,15 +507,15 @@ const PrepFlow: React.FC<Props> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                         <div className="flex flex-wrap items-center gap-4">
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-sm bg-amber-500" />
+                                <span className="h-2.5 w-2.5 rounded-sm bg-caramel" />
                                 To Make ({schedule.totalToMake})
                             </span>
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-sm bg-sky-500" />
+                                <span className="h-2.5 w-2.5 rounded-sm bg-cinnamon" />
                                 From Ready Stock ({schedule.totalStockCovered})
                             </span>
                             <span className="inline-flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
+                                <span className="h-2.5 w-2.5 rounded-sm bg-roast" />
                                 Completed ({schedule.totalCompleted})
                             </span>
                         </div>
@@ -550,7 +572,7 @@ const PrepFlow: React.FC<Props> = ({
                                                 {/* Box Count Label */}
                                                 <div className="flex items-center gap-1 text-xs font-bold">
                                                     {slot.hasUrgent && (
-                                                        <span className="h-2 w-2 rounded-full bg-red-500" />
+                                                        <span className="h-2 w-2 rounded-full bg-mahogany" />
                                                     )}
                                                     <span>
                                                         {slot.totalBoxes}{" "}
@@ -564,7 +586,7 @@ const PrepFlow: React.FC<Props> = ({
                                                 <div className="relative flex h-36 w-11 items-end overflow-hidden rounded-lg bg-muted/60 p-0.5">
                                                     <div
                                                         className={`flex w-full flex-col-reverse overflow-hidden rounded-md transition-all ${isNext
-                                                            ? "ring-2 ring-amber-500/70"
+                                                            ? "ring-2 ring-caramel/70"
                                                             : ""
                                                             }`}
                                                         style={{
@@ -576,7 +598,7 @@ const PrepFlow: React.FC<Props> = ({
                                                     >
                                                         {completedPct > 0 && (
                                                             <div
-                                                                className="w-full bg-emerald-500 transition-all"
+                                                                className="w-full bg-roast transition-all"
                                                                 style={{
                                                                     height: `${completedPct}%`,
                                                                 }}
@@ -584,7 +606,7 @@ const PrepFlow: React.FC<Props> = ({
                                                         )}
                                                         {stockPct > 0 && (
                                                             <div
-                                                                className="w-full bg-sky-500 transition-all"
+                                                                className="w-full bg-cinnamon transition-all"
                                                                 style={{
                                                                     height: `${stockPct}%`,
                                                                 }}
@@ -593,8 +615,8 @@ const PrepFlow: React.FC<Props> = ({
                                                         {toMakePct > 0 && (
                                                             <div
                                                                 className={`w-full transition-all ${slot.hasUrgent
-                                                                    ? "bg-red-500"
-                                                                    : "bg-amber-500"
+                                                                    ? "bg-mahogany"
+                                                                    : "bg-caramel"
                                                                     }`}
                                                                 style={{
                                                                     height: `${toMakePct}%`,
@@ -660,14 +682,14 @@ const PrepFlow: React.FC<Props> = ({
                                             className={`flex flex-col gap-3 rounded-xl border p-4 text-left transition-all hover:shadow-sm ${isSelected
                                                 ? "border-primary bg-primary/5 ring-2 ring-primary/40"
                                                 : isDone
-                                                    ? "border-l-4 border-l-emerald-500 bg-card opacity-85 hover:opacity-100"
+                                                    ? "border-l-4 border-l-roast bg-card opacity-85 hover:opacity-100"
                                                     : isStockReady
-                                                        ? "border-l-4 border-l-sky-500 bg-card"
+                                                        ? "border-l-4 border-l-cinnamon bg-card"
                                                         : slot.hasUrgent
-                                                            ? "border-l-4 border-l-red-500 bg-red-500/5"
+                                                            ? "border-l-4 border-l-mahogany bg-mahogany/5"
                                                             : isNext
-                                                                ? "border-l-4 border-l-amber-500 bg-amber-500/5"
-                                                                : "border-l-4 border-l-indigo-500 bg-card"
+                                                                ? "border-l-4 border-l-caramel bg-caramel/10"
+                                                                : "border-l-4 border-l-walnut bg-card"
                                                 }`}
                                         >
                                             <div className="flex items-start justify-between gap-2">
@@ -690,19 +712,19 @@ const PrepFlow: React.FC<Props> = ({
                                                 </div>
 
                                                 {isDone ? (
-                                                    <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                                                    <Badge className="bg-roast text-ivory hover:bg-roast">
                                                         Done
                                                     </Badge>
                                                 ) : isStockReady ? (
-                                                    <Badge className="bg-sky-600 text-white hover:bg-sky-600">
+                                                    <Badge className="bg-cinnamon text-ivory hover:bg-cinnamon">
                                                         Ready
                                                     </Badge>
                                                 ) : slot.hasUrgent ? (
-                                                    <Badge className="bg-red-600 text-white hover:bg-red-600">
+                                                    <Badge className="bg-mahogany text-ivory hover:bg-mahogany">
                                                         #{slot.priority} Urgent
                                                     </Badge>
                                                 ) : isNext ? (
-                                                    <Badge className="bg-amber-500 text-white hover:bg-amber-500">
+                                                    <Badge className="bg-caramel text-ivory hover:bg-caramel">
                                                         #1 Next
                                                     </Badge>
                                                 ) : (
@@ -716,12 +738,12 @@ const PrepFlow: React.FC<Props> = ({
                                             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                                                 <div
                                                     className={`h-full rounded-full transition-all ${isDone
-                                                        ? "bg-emerald-500"
+                                                        ? "bg-roast"
                                                         : isStockReady
-                                                            ? "bg-sky-500"
+                                                            ? "bg-cinnamon"
                                                             : slot.hasUrgent
-                                                                ? "bg-red-500"
-                                                                : "bg-amber-500"
+                                                                ? "bg-mahogany"
+                                                                : "bg-caramel"
                                                         }`}
                                                     style={{
                                                         width: `${donePct}%`,
@@ -741,11 +763,11 @@ const PrepFlow: React.FC<Props> = ({
                                                             {p.productName}
                                                         </span>
                                                         {p.remaining === 0 ? (
-                                                            <span className="shrink-0 font-semibold text-emerald-600 dark:text-emerald-400">
+                                                            <span className="shrink-0 font-semibold text-roast dark:text-[#e6cfbc]">
                                                                 Done
                                                             </span>
                                                         ) : p.toMake === 0 ? (
-                                                            <span className="shrink-0 font-semibold text-sky-600 dark:text-sky-400">
+                                                            <span className="shrink-0 font-semibold text-cinnamon dark:text-[#e6bf9f]">
                                                                 Stock{" "}
                                                                 {
                                                                     p.stockAllocated
@@ -754,8 +776,8 @@ const PrepFlow: React.FC<Props> = ({
                                                         ) : (
                                                             <span
                                                                 className={`shrink-0 font-semibold ${p.hasUrgent
-                                                                    ? "text-red-600 dark:text-red-400"
-                                                                    : "text-amber-600 dark:text-amber-400"
+                                                                    ? "text-mahogany dark:text-[#e6a496]"
+                                                                    : "text-caramel dark:text-[#efc492]"
                                                                     }`}
                                                             >
                                                                 Make {p.toMake}
@@ -808,10 +830,10 @@ const PrepFlow: React.FC<Props> = ({
                                                             null && (
                                                                 <span
                                                                     className={`text-[10px] font-medium ${slot.hasUrgent
-                                                                        ? "text-red-500"
+                                                                        ? "text-mahogany"
                                                                         : slot.priority ===
                                                                             1
-                                                                            ? "text-amber-500"
+                                                                            ? "text-caramel"
                                                                             : "text-muted-foreground"
                                                                         }`}
                                                                 >
@@ -868,13 +890,13 @@ const PrepFlow: React.FC<Props> = ({
                                                             <span
                                                                 className={`inline-flex min-w-[28px] items-center justify-center rounded-md px-2 py-0.5 text-xs font-bold ${cell.remaining ===
                                                                     0
-                                                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                                                    ? "bg-roast/15 text-roast dark:text-[#e6cfbc]"
                                                                     : cell.toMake ===
                                                                         0
-                                                                        ? "bg-sky-500/15 text-sky-600 dark:text-sky-400"
+                                                                        ? "bg-cinnamon/15 text-cinnamon dark:text-[#e6bf9f]"
                                                                         : cell.hasUrgent
-                                                                            ? "bg-red-500/15 text-red-600 dark:text-red-400"
-                                                                            : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                                                            ? "bg-mahogany/15 text-mahogany dark:text-[#e6a496]"
+                                                                            : "bg-caramel/15 text-caramel dark:text-[#efc492]"
                                                                     }`}
                                                             >
                                                                 {cell.total}
@@ -890,13 +912,13 @@ const PrepFlow: React.FC<Props> = ({
                                             <TableCell className="text-center font-bold">
                                                 {row.total}
                                             </TableCell>
-                                            <TableCell className="text-center font-semibold text-sky-600 dark:text-sky-400">
+                                            <TableCell className="text-center font-semibold text-cinnamon dark:text-[#e6bf9f]">
                                                 {row.stockAllocated}
                                             </TableCell>
                                             <TableCell
                                                 className={`text-center font-bold ${row.toMake > 0
-                                                    ? "text-amber-600 dark:text-amber-400"
-                                                    : "text-emerald-600 dark:text-emerald-400"
+                                                    ? "text-caramel dark:text-[#efc492]"
+                                                    : "text-roast dark:text-[#e6cfbc]"
                                                     }`}
                                             >
                                                 {row.toMake}
@@ -923,13 +945,13 @@ const PrepFlow: React.FC<Props> = ({
                                         <TableCell className="text-center">
                                             {schedule.totalBoxes}
                                         </TableCell>
-                                        <TableCell className="text-center text-sky-600 dark:text-sky-400">
+                                        <TableCell className="text-center text-cinnamon dark:text-[#e6bf9f]">
                                             {schedule.totalStockCovered}
                                         </TableCell>
                                         <TableCell
                                             className={`text-center ${schedule.totalToMake > 0
-                                                ? "text-amber-600 dark:text-amber-400"
-                                                : "text-emerald-600 dark:text-emerald-400"
+                                                ? "text-caramel dark:text-[#efc492]"
+                                                : "text-roast dark:text-[#e6cfbc]"
                                                 }`}
                                         >
                                             {schedule.totalToMake}

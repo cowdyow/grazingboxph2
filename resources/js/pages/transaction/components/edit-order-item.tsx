@@ -71,7 +71,7 @@ export default function EditOrderItem({ orderItem }: Props) {
                                 ))}
                             </SelectContent>
                         </Select>
-                        {errors.product_id && <p className="text-red-500">{errors.product_id}</p>}
+                        {errors.product_id && <p className="text-mahogany">{errors.product_id}</p>}
                     </div>
 
                     <div>
@@ -82,7 +82,7 @@ export default function EditOrderItem({ orderItem }: Props) {
                             value={data.quantity}
                             onChange={(e) => setData('quantity', Number(e.target.value))}
                         />
-                        {errors.quantity && <p className="text-red-500">{errors.quantity}</p>}
+                        {errors.quantity && <p className="text-mahogany">{errors.quantity}</p>}
                     </div>
 
                     <div>
@@ -93,7 +93,7 @@ export default function EditOrderItem({ orderItem }: Props) {
                             value={data.delivery_date}
                             onChange={(e) => setData('delivery_date', e.target.value)}
                         />
-                        {errors.delivery_date && <p className="text-red-500">{errors.delivery_date}</p>}
+                        {errors.delivery_date && <p className="text-mahogany">{errors.delivery_date}</p>}
                     </div>
 
                     <div>
@@ -102,7 +102,7 @@ export default function EditOrderItem({ orderItem }: Props) {
                             value={data.delivery_address}
                             onChange={(e) => setData('delivery_address', e.target.value)}
                         />
-                        {errors.delivery_address && <p className="text-red-500">{errors.delivery_address}</p>}
+                        {errors.delivery_address && <p className="text-mahogany">{errors.delivery_address}</p>}
                     </div>
 
                     <div>
@@ -120,7 +120,7 @@ export default function EditOrderItem({ orderItem }: Props) {
                                 <SelectItem value="staff_booked">We Will Book</SelectItem>
                             </SelectContent>
                         </Select>
-                        {errors.booking_type && <p className="text-red-500">{errors.booking_type}</p>}
+                        {errors.booking_type && <p className="text-mahogany">{errors.booking_type}</p>}
                     </div>
 
 
@@ -130,7 +130,7 @@ export default function EditOrderItem({ orderItem }: Props) {
                             value={data.memo || ""}
                             onChange={(e) => setData('memo', e.target.value)}
                         />
-                        {errors.memo && <p className="text-red-500">{errors.memo}</p>}
+                        {errors.memo && <p className="text-mahogany">{errors.memo}</p>}
                     </div>
 
                     <AlertDialogFooter>

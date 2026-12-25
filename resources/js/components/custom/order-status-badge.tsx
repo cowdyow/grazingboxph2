@@ -8,10 +8,10 @@ interface OrderStatusBadgeProps {
 }
 
 const statusColors: Record<OrderStatus, string> = {
-  "pending": "bg-yellow-100 text-yellow-800",
-  "in-progress": "bg-blue-100 text-blue-800",
-  "ready": "bg-indigo-100 text-indigo-800",
-  "completed": "bg-green-100 text-green-800",
+  "pending": "border border-[#d6c3a8] bg-[#f2e8d5] text-[#5c4335]",
+  "in-progress": "border border-[#d9aa79] bg-[#f5e4cd] text-[#6e3e14]",
+  "ready": "border border-[#c99d80] bg-[#efe0d3] text-[#5a2f1a]",
+  "completed": "border border-[#b89c8a] bg-[#e6d8cc] text-[#230d0b]",
 };
 
 // Helper to convert 'in-progress' → 'InProgress'

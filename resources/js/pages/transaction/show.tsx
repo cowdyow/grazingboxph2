@@ -106,10 +106,12 @@ const Show: React.FC<Props> = ({ transaction }) => {
                                     <Badge
                                         className={`${
                                             item.status === "completed"
-                                                ? "bg-green-100 text-green-800"
+                                                ? "border-[#b89c8a] bg-[#e6d8cc] text-espresso"
                                                 : item.status === "pending"
-                                                ? "bg-gray-100 text-gray-800"
-                                                : "bg-yellow-100 text-yellow-800"
+                                                ? "border-[#d6c3a8] bg-oat text-[#5c4335]"
+                                                : item.status === "ready"
+                                                ? "border-[#c99d80] bg-[#efe0d3] text-[#5a2f1a]"
+                                                : "border-[#d9aa79] bg-[#f5e4cd] text-[#6e3e14]"
                                         }`}
                                     >
                                         {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
@@ -145,7 +147,7 @@ const Show: React.FC<Props> = ({ transaction }) => {
                                     </AlertDialog>
                                     </div>
                                 </div>
-                                <div className="text-sm text-gray-500">
+                                <div className="text-sm text-muted-foreground">
                                     <p>
                                         <span className="font-medium">Quantity:</span> {item.quantity}
                                     </p>

@@ -1,0 +1,1 @@
+import{j as s}from"./app-DYgfZXuR.js";import{c as i}from"./button-49xik6XO.js";import{L as o}from"./loader-circle-BXQtH4to.js";function m({className:r,...a}){return s.jsx(o,{role:"status","aria-label":"Loading",className:i("size-4 animate-spin",r),...a})}export{m as S};
