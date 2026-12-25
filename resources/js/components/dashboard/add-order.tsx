@@ -539,16 +539,16 @@ export default function AddOrder({
                             </div>
 
                             {/* <div className="sm:col-span-2 space-y-1.5">
-                                <Label>Customer Address</Label>
-                                <Input
-                                    value={data.address}
-                                    onChange={(e) => setData("address", e.target.value)}
-                                    placeholder="Enter customer address"
-                                />
-                                {errors.address && (
-                                    <p className="text-mahogany text-xs">{errors.address}</p>
-                                )}
-                            </div> */}
+                            <Label>Customer Address</Label>
+                            <Input
+                                value={data.address}
+                                onChange={(e) => setData("address", e.target.value)}
+                                placeholder="Enter customer address"
+                            />
+                            {errors.address && (
+                                <p className="text-mahogany text-xs">{errors.address}</p>
+                            )}
+                        </div> */}
                         </div>
                     </div>
 

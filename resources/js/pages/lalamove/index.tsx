@@ -20,6 +20,7 @@ import { Head, Link, router } from "@inertiajs/react";
 import {
     AlertTriangle,
     ArrowUp,
+    ArrowUpDown,
     CalendarIcon,
     ChevronLeft,
     ChevronRight,
@@ -106,6 +107,8 @@ type StatusFilter =
     | "ready"
     | "completed";
 
+type SortOrder = "priority" | "created_asc" | "created_desc";
+
 function shiftDate(dateStr: string, days: number): string {
     const d = new Date(`${dateStr}T00:00:00`);
     d.setDate(d.getDate() + days);
@@ -126,6 +129,7 @@ const LalamovePage: React.FC<Props> = ({
     const [selectedDate, setSelectedDate] = useState<string>(date.slice(0, 10));
     const [stockInputs, setStockInputs] = useState<Record<number, number>>({});
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
+    const [sortOrder, setSortOrder] = useState<SortOrder>("priority");
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
     const [showFloatingStock, setShowFloatingStock] = useState(false);
     const [floatingStockMinimized, setFloatingStockMinimized] = useState(false);
@@ -271,7 +275,7 @@ const LalamovePage: React.FC<Props> = ({
     }, [productCounts, orders.data]);
 
     const filteredOrders = useMemo(() => {
-        return orders.data.filter((o) => {
+        const filtered = orders.data.filter((o) => {
             if (selectedTime && (o.delivery_time?.trim() || "No time") !== selectedTime) {
                 return false;
             }
@@ -282,7 +286,19 @@ const LalamovePage: React.FC<Props> = ({
             }
             return o.status === statusFilter;
         });
-    }, [orders.data, statusFilter, selectedTime]);
+
+        if (sortOrder === "priority") {
+            return filtered;
+        }
+
+        const direction = sortOrder === "created_asc" ? 1 : -1;
+        return [...filtered].sort((a, b) => {
+            const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
+            const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
+            if (timeA !== timeB) return (timeA - timeB) * direction;
+            return (a.id - b.id) * direction;
+        });
+    }, [orders.data, statusFilter, selectedTime, sortOrder]);
 
     const groupedOrders = useMemo(() => {
         type CustomerGroup = {
@@ -780,8 +796,9 @@ const LalamovePage: React.FC<Props> = ({
                             </form>
                         </div>
 
-                        {/* Quick Filter Tabs */}
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        {/* Quick Filter Tabs & Sort */}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                             {(
                                 [
                                     { key: "active", label: "On Process" },
@@ -833,6 +850,31 @@ const LalamovePage: React.FC<Props> = ({
                                     <X className="h-3 w-3" />
                                 </button>
                             )}
+                            </div>
+
+                            <div className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 h-7">
+                                <ArrowUpDown className="h-3 w-3 shrink-0 text-muted-foreground" />
+                                <select
+                                    value={sortOrder}
+                                    onChange={(e) =>
+                                        setSortOrder(
+                                            e.target.value as SortOrder,
+                                        )
+                                    }
+                                    aria-label="Sort orders"
+                                    className="bg-transparent text-xs font-medium text-foreground outline-none cursor-pointer pr-1"
+                                >
+                                    <option value="priority">
+                                        Sort: Priority &amp; Time
+                                    </option>
+                                    <option value="created_asc">
+                                        Sort: Created (Newest at bottom)
+                                    </option>
+                                    <option value="created_desc">
+                                        Sort: Created (Newest first)
+                                    </option>
+                                </select>
+                            </div>
                         </div>
                     </CardHeader>
 
