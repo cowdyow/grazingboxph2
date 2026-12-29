@@ -329,3 +329,68 @@ it('handles inline Size and Number of boxes and Dec. @ time', function () {
         ->and($result['delivery_method'])->toBe('pickup')
         ->and($result['pickup_location'])->toBe('The Grazing Box Ph');
 });
+
+it('handles line-start labels without colons such as Size and Date', function () {
+    $form = <<<'TEXT'
+Contact name Rhona Cardiño
+Contact number 09957668000
+Size Grande
+Number of boxes 2
+Date Dec 30, 2026
+TEXT;
+
+    $result = $this->parser->parse($form);
+
+    expect($result['customer'])->toBe([
+        'name' => 'Rhona Cardiño',
+        'contact_number' => '09957668000',
+    ])
+        ->and($result['orders'])->toHaveCount(1)
+        ->and($result['orders'][0]['product_name'])->toBe('Grande')
+        ->and($result['orders'][0]['quantity'])->toBe(2)
+        ->and($result['orders'][0]['delivery_date'])->toBe('2026-12-30')
+        ->and($result['orders'][0]['delivery_months'])->toBe(['December']);
+});
+
+it('handles unlabeled order forms one value per line including Platter', function () {
+    $form = <<<'TEXT'
+Almira Perez
+09217102817
+Platter
+1
+December 31, 2026
+TEXT;
+
+    $result = $this->parser->parse($form);
+
+    expect($result['customer'])->toBe([
+        'name' => 'Almira Perez',
+        'contact_number' => '09217102817',
+    ])
+        ->and($result['orders'])->toHaveCount(1)
+        ->and($result['orders'][0]['product_name'])->toBe('Platter')
+        ->and($result['orders'][0]['quantity'])->toBe(1)
+        ->and($result['orders'][0]['delivery_date'])->toBe('2026-12-31')
+        ->and($result['orders'][0]['delivery_months'])->toBe(['December']);
+});
+
+it('handles size typos and trailing prices without mistaking price for quantity', function () {
+    $form = <<<'TEXT'
+Jillian Faye Cabiladas
+09354459968
+Mayenne size - PHP 1,400
+December 31, 2026
+TEXT;
+
+    $result = $this->parser->parse($form);
+
+    expect($result['customer'])->toBe([
+        'name' => 'Jillian Faye Cabiladas',
+        'contact_number' => '09354459968',
+    ])
+        ->and($result['orders'])->toHaveCount(1)
+        ->and($result['orders'][0]['product_name'])->toBe('Moyenne')
+        ->and($result['orders'][0]['quantity'])->toBe(1)
+        ->and($result['orders'][0]['delivery_date'])->toBe('2026-12-31')
+        ->and($result['orders'][0]['delivery_months'])->toBe(['December']);
+});

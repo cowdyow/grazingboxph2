@@ -361,7 +361,7 @@ const TransactionsPage: React.FC<Props> = ({
 
                                             <TableCell className="align-top">
                                                 {item.order_items &&
-                                                item.order_items.length > 0 ? (
+                                                    item.order_items.length > 0 ? (
                                                     <div className="flex flex-wrap gap-1.5 max-w-md">
                                                         {item.order_items.map(
                                                             (orderItem) => (
@@ -373,18 +373,17 @@ const TransactionsPage: React.FC<Props> = ({
                                                                     title={`Delivery: ${orderItem.delivery_date_display}`}
                                                                 >
                                                                     <span
-                                                                        className={`h-2 w-2 rounded-full ${
-                                                                            orderItem.status ===
+                                                                        className={`h-2 w-2 rounded-full ${orderItem.status ===
                                                                             "completed"
-                                                                                ? "bg-roast"
+                                                                            ? "bg-roast"
+                                                                            : orderItem.status ===
+                                                                                "ready"
+                                                                                ? "bg-cinnamon"
                                                                                 : orderItem.status ===
-                                                                                    "ready"
-                                                                                  ? "bg-cinnamon"
-                                                                                  : orderItem.status ===
-                                                                                      "in-progress"
+                                                                                    "in-progress"
                                                                                     ? "bg-caramel"
                                                                                     : "bg-[#cbb092]"
-                                                                        }`}
+                                                                            }`}
                                                                     />
                                                                     <span className="font-semibold">
                                                                         {
@@ -393,9 +392,7 @@ const TransactionsPage: React.FC<Props> = ({
                                                                         &times;
                                                                     </span>
                                                                     <span>
-                                                                        {
-                                                                            orderItem.product_name
-                                                                        }
+                                                                        {orderItem.product_name} - {orderItem.delivery_date_display}
                                                                     </span>
                                                                 </span>
                                                             ),

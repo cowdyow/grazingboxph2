@@ -6,7 +6,23 @@ use Carbon\Carbon;
 
 class OrderFormParserService
 {
-    private const PRODUCT_SIZES = 'Moyenne|Grande|Petite';
+    private const PRODUCT_SIZES = 'Moyenne|Mayenne|Moyene|Moyen|Mayen|Grande|Grand|Petite|Petit|Platters?|Medium|Med';
+
+    private const SIZE_ALIASES = [
+        'moyenne' => 'Moyenne',
+        'mayenne' => 'Moyenne',
+        'moyene' => 'Moyenne',
+        'moyen' => 'Moyenne',
+        'mayen' => 'Moyenne',
+        'grande' => 'Grande',
+        'grand' => 'Grande',
+        'petite' => 'Petite',
+        'petit' => 'Petite',
+        'platter' => 'Platter',
+        'platters' => 'Platter',
+        'medium' => 'Medium',
+        'med' => 'Medium',
+    ];
 
     private const NUMBER_WORDS = [
         'a' => 1,
@@ -136,6 +152,10 @@ class OrderFormParserService
         $normalized = $this->normalizeText($text);
         $fields = $this->extractFields($normalized);
 
+        if (empty($fields)) {
+            $fields = $this->extractUnlabeledFields($normalized);
+        }
+
         $customerName = $fields['customer_name'] ?? null;
         $contactNumber = $fields['contact_number'] ?? null;
         $deliveryAddress = $fields['delivery_address'] ?? null;
@@ -234,10 +254,16 @@ class OrderFormParserService
         }
 
         $prefix = '(?:(?:^|\s)[*•\-–—\p{So}\p{Sk}\x{FE0F}]*\s*|[\p{So}\x{FE0F}]+\s*)';
+        $linePrefix = '(?:(?:^|\n)[ \t]*[*•\-–—\p{So}\p{Sk}\x{FE0F}]*[ \t]*)';
         $colonLabels = '(?:' . implode('|', $allAliases) . ')\s*:';
         $bareLabels = '(?:' . implode('|', $unambiguousAliases) . ')(?=\s|$)';
+        $lineBareLabels = '(?:' . implode('|', $allAliases) . ')(?=[ \t]+\S)';
 
-        $pattern = '/' . $prefix . '(?<label>' . $colonLabels . '|' . $bareLabels . ')/iu';
+        $pattern = '/(?:'
+            . $prefix . '(?<label>' . $colonLabels . '|' . $bareLabels . ')'
+            . '|'
+            . $linePrefix . '(?<line_label>' . $lineBareLabels . ')'
+            . ')/iu';
 
         if (!preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE)) {
             return [];
@@ -249,7 +275,10 @@ class OrderFormParserService
         for ($i = 0; $i < $count; $i++) {
             $fullMatch = $matches[0][$i][0];
             $fullOffset = $matches[0][$i][1];
-            $labelRaw = $matches['label'][$i][0];
+            $labelRaw = $matches['label'][$i][0] ?? '';
+            if ($labelRaw === '' && isset($matches['line_label'][$i][0])) {
+                $labelRaw = $matches['line_label'][$i][0];
+            }
 
             $labelKey = strtolower(trim(rtrim($labelRaw, ':')));
             $field = $aliasToField[$labelKey] ?? null;
@@ -286,6 +315,145 @@ class OrderFormParserService
         return $fields;
     }
 
+    /**
+     * Fallback parser for label-less order forms (one value per line), e.g.:
+     *   Almira Perez
+     *   09217102817
+     *   Platter
+     *   1
+     *   December 31, 2026
+     *
+     * @return array<string, ?string>
+     */
+    private function extractUnlabeledFields(string $text): array
+    {
+        if ($text === '') {
+            return [];
+        }
+
+        $rawLines = preg_split('/\n+/u', $text) ?: [];
+        $lines = array_values(array_filter(array_map(
+            fn ($line) => trim(preg_replace('/\s+/u', ' ', preg_replace('/^[•*\-–—]+\s*/u', '', trim($line)) ?? '') ?? ''),
+            $rawLines
+        ), fn ($line) => $line !== ''));
+
+        if (empty($lines)) {
+            return [];
+        }
+
+        $datePattern = '/(?:'
+            . '\b(?:' . self::MONTHS_PATTERN . ')\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4}|\s*,\s*\d{2})?\b'
+            . '|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:' . self::MONTHS_PATTERN . ')\.?(?:,?\s*\d{4}|\s*,\s*\d{2})?\b'
+            . '|\b\d{4}-\d{1,2}-\d{1,2}\b'
+            . '|\b\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}\b'
+            . ')/i';
+
+        $wordPattern = implode('|', array_keys(self::NUMBER_WORDS));
+
+        $fields = [];
+        $sizeLines = [];
+        $unclassified = [];
+
+        foreach ($lines as $line) {
+            // Standalone phone number (e.g., 09217102817, +63 921 710 2817, 0921-710-2817).
+            $digitsOnly = preg_replace('/\D+/', '', $line) ?? '';
+            if (
+                !isset($fields['contact_number'])
+                && preg_match('/^[\d\s()+\-\.]+$/', $line)
+                && strlen($digitsOnly) >= 10
+                && strlen($digitsOnly) <= 13
+            ) {
+                $fields['contact_number'] = $line;
+                continue;
+            }
+
+            // Product size line (e.g., Platter, 2 Grande, Mayenne size - PHP 1,400, Moyenne 8x7.5" box).
+            $looksLikeStreetAddress = (bool) preg_match('/\b(?:st\.?|street|ave\.?|avenue|rd\.?|road|blvd\.?|mall|brgy\.?|barangay|subd\.?|village|city|phase|blk|block|lot|unit|tower|condo|bldg\.?|building|flr|floor)\b/i', $line);
+            if (!$looksLikeStreetAddress && preg_match('/\b(?:' . self::PRODUCT_SIZES . ')\b/i', $line)) {
+                $sizeLines[] = $line;
+                continue;
+            }
+
+            // Skip standalone price lines (e.g., "PHP 1,400", "PHP 1400", "₱2,000").
+            if (preg_match('/^(?:(?:\b(?:php|p(?=\s*\d))|₱)\s*\d+(?:,\d{3})*(?:\.\d{1,2})?|\b\d+(?:,\d{3})*(?:\.\d{1,2})?\s*(?:php|pesos?)\b)$/iu', $line)) {
+                continue;
+            }
+
+            // Date (optionally with time on the same line).
+            if (!isset($fields['delivery_date']) && preg_match($datePattern, $line)) {
+                $fields['delivery_date'] = $line;
+                continue;
+            }
+
+            // Standalone quantity line (e.g., 1, 2, two).
+            if (
+                !isset($fields['number_of_boxes'])
+                && (
+                    preg_match('/^\d{1,3}$/', $line)
+                    || preg_match('/^(?:' . $wordPattern . ')$/i', $line)
+                )
+            ) {
+                $fields['number_of_boxes'] = $line;
+                continue;
+            }
+
+            // Standalone time line (e.g., 3pm, 4-6pm, 12nn, 16:00).
+            if (
+                !isset($fields['delivery_time'])
+                && strlen($line) <= 20
+                && $this->parseTime($line) !== null
+            ) {
+                $fields['delivery_time'] = $line;
+                continue;
+            }
+
+            // Delivery method hint line (e.g., "Pick up", "Customer will book Lalamove").
+            $lower = strtolower($line);
+            if (
+                !isset($fields['delivery_details'])
+                && strlen($line) <= 40
+                && (
+                    $this->isCustomerBookedText($lower)
+                    || $this->isPickupText($lower)
+                    || $this->isStaffBookedText($lower)
+                )
+            ) {
+                $fields['delivery_details'] = $line;
+                continue;
+            }
+
+            $unclassified[] = $line;
+        }
+
+        if (!empty($sizeLines)) {
+            $fields['sizes'] = implode("\n", $sizeLines);
+        }
+
+        // Guard against treating unrelated short messages as unlabeled orders.
+        $structuredCount = 0;
+        foreach (['contact_number', 'sizes', 'delivery_date'] as $key) {
+            if (!empty($fields[$key])) {
+                $structuredCount++;
+            }
+        }
+
+        if ($structuredCount < 2) {
+            return [];
+        }
+
+        foreach ($unclassified as $line) {
+            $looksLikeAddress = (bool) preg_match('/\d|,|\b(?:st\.?|street|ave\.?|avenue|rd\.?|road|blvd\.?|brgy\.?|barangay|subd\.?|village|city|phase|blk|block|lot|unit|flr|floor)\b/i', $line);
+
+            if (!isset($fields['customer_name']) && !$looksLikeAddress && strlen($line) <= 60) {
+                $fields['customer_name'] = $line;
+            } elseif (!isset($fields['delivery_address'])) {
+                $fields['delivery_address'] = $line;
+            }
+        }
+
+        return $fields;
+    }
+
     private function parseSizes(?string $sizes, ?string $numberOfBoxes = null): array
     {
         if (!$sizes) {
@@ -308,6 +476,20 @@ class OrderFormParserService
 
         // Remove empty parentheses left over after stripping dimensions (e.g., "(8x7.5\")").
         $normalized = preg_replace('/\(\s*\)/', ' ', $normalized) ?? $normalized;
+
+        // Strip currency / price amounts (e.g., "PHP 1,400", "PHP 1400", "₱1,400", "P950", "1,400 pesos", "1,400")
+        // so prices are never mistaken for quantities.
+        $normalized = preg_replace(
+            '/(?:(?:\b(?:php|p(?=\s*\d))|₱)\s*\d+(?:,\d{3})*(?:\.\d{1,2})?|\b\d+(?:,\d{3})*(?:\.\d{1,2})?\s*(?:php|pesos?)\b)/iu',
+            ' ',
+            $normalized
+        ) ?? $normalized;
+
+        $normalized = preg_replace(
+            '/\b\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?\b/',
+            ' ',
+            $normalized
+        ) ?? $normalized;
 
         // Strip serving hints (e.g., "good for 4-6 pax", "serves 4", "4-6 persons").
         $normalized = preg_replace(
@@ -386,7 +568,7 @@ class OrderFormParserService
             }
 
             $items[] = [
-                'size' => ucfirst(strtolower($rawSize)),
+                'size' => $this->canonicalizeSize($rawSize),
                 'quantity' => $quantity ?? 1,
                 'has_explicit_quantity' => $hasExplicitQty,
                 'delivery_date' => null,
@@ -407,6 +589,13 @@ class OrderFormParserService
 
             return $item;
         }, $items);
+    }
+
+    private function canonicalizeSize(string $rawSize): string
+    {
+        $key = strtolower(trim($rawSize));
+
+        return self::SIZE_ALIASES[$key] ?? ucfirst($key);
     }
 
     private function parseQuantityValue(?string $value): ?int
