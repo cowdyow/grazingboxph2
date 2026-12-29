@@ -26,11 +26,13 @@ import {
     ChevronRight,
     Clock,
     ExternalLink,
+    Flower2,
     MapPin,
     Minus,
     Package,
     PackageCheck,
     PhilippinePeso,
+    PieChart,
     Plus,
     Search,
     StickyNote,
@@ -116,6 +118,46 @@ function shiftDate(dateStr: string, days: number): string {
     const mm = String(d.getMonth() + 1).padStart(2, "0");
     const dd = String(d.getDate()).padStart(2, "0");
     return `${yyyy}-${mm}-${dd}`;
+}
+
+function getIngredientPerUnit(productName: string): {
+    brie: number;
+    flower: number;
+} {
+    const name = (productName || "").toLowerCase();
+
+    if (/\bplatter\b/.test(name)) {
+        return { brie: 1, flower: 1 };
+    }
+    if (/\bgrande\b/.test(name)) {
+        return { brie: 1, flower: 1 };
+    }
+    if (/\bmoyenne\b/.test(name)) {
+        return { brie: 0.5, flower: 1 };
+    }
+    if (/\bmedium\b|\bmed\b/.test(name)) {
+        return { brie: 0.5, flower: 0 };
+    }
+    if (/\bpetite\b/.test(name)) {
+        return { brie: 0.25, flower: 0 };
+    }
+
+    return { brie: 0, flower: 0 };
+}
+
+function formatIngredientQty(value: number): string {
+    const rounded = Math.round(value * 4) / 4;
+    const whole = Math.floor(rounded);
+    const rem = Math.round((rounded - whole) * 4);
+    const fractionMap: Record<number, string> = {
+        1: "¼",
+        2: "½",
+        3: "¾",
+    };
+
+    if (rem === 0) return String(whole);
+    if (whole === 0) return fractionMap[rem];
+    return `${whole} ${fractionMap[rem]}`;
 }
 
 const LalamovePage: React.FC<Props> = ({
@@ -354,6 +396,82 @@ const LalamovePage: React.FC<Props> = ({
         [groupedOrders],
     );
 
+    const ingredientsNeeded = useMemo(() => {
+        let brieTotal = 0;
+        let brieRemaining = 0;
+        let flowerTotal = 0;
+        let flowerRemaining = 0;
+
+        const brieBreakdown: {
+            productId: number;
+            productName: string;
+            qty: number;
+            perUnit: number;
+            amount: number;
+        }[] = [];
+
+        const flowerBreakdown: {
+            productId: number;
+            productName: string;
+            qty: number;
+            perUnit: number;
+            amount: number;
+        }[] = [];
+
+        const unmatchedProducts: string[] = [];
+
+        for (const p of productCounts) {
+            const totalQty = Number(p.total_quantity || 0);
+            if (totalQty <= 0) continue;
+
+            const completedQty = Number(p.completed_quantity || 0);
+            const remainingQty = Math.max(0, totalQty - completedQty);
+            const rule = getIngredientPerUnit(p.product_name);
+
+            if (rule.brie === 0 && rule.flower === 0) {
+                unmatchedProducts.push(p.product_name);
+                continue;
+            }
+
+            if (rule.brie > 0) {
+                const amount = totalQty * rule.brie;
+                brieTotal += amount;
+                brieRemaining += remainingQty * rule.brie;
+                brieBreakdown.push({
+                    productId: p.product_id,
+                    productName: p.product_name,
+                    qty: totalQty,
+                    perUnit: rule.brie,
+                    amount,
+                });
+            }
+
+            if (rule.flower > 0) {
+                const amount = totalQty * rule.flower;
+                flowerTotal += amount;
+                flowerRemaining += remainingQty * rule.flower;
+                flowerBreakdown.push({
+                    productId: p.product_id,
+                    productName: p.product_name,
+                    qty: totalQty,
+                    perUnit: rule.flower,
+                    amount,
+                });
+            }
+        }
+
+        return {
+            brieTotal,
+            brieRemaining,
+            brieWhole: Math.ceil(brieTotal),
+            brieBreakdown,
+            flowerTotal,
+            flowerRemaining,
+            flowerBreakdown,
+            unmatchedProducts,
+        };
+    }, [productCounts]);
+
     const formattedDate = new Date(`${selectedDate}T00:00:00`).toLocaleDateString(
         "en-US",
         {
@@ -465,6 +583,226 @@ const LalamovePage: React.FC<Props> = ({
                         </div>
                     </div>
                 </div>
+
+                {/* Ingredients Needed Section */}
+                {productCounts.length > 0 && (
+                    <section className="space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 px-1">
+                            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                                Ingredients Needed
+                            </h2>
+                            <p className="text-xs text-muted-foreground">
+                                Brie Cheese &amp; Flower Salami based on
+                                today&apos;s order items.
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {/* Brie Cheese Card */}
+                            <Card className="overflow-hidden border-t-4 border-t-caramel bg-card shadow-sm">
+                                <div className="p-4 space-y-3">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-caramel/15 text-caramel">
+                                                <PieChart className="h-4.5 w-4.5" />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-sm font-semibold text-espresso">
+                                                    Brie Cheese
+                                                </h3>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    Petite ¼ &bull; Med/Moyenne
+                                                    ½ &bull; Grande/Platter 1
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="text-right">
+                                            <div className="flex items-baseline justify-end gap-1.5">
+                                                <span className="text-2xl font-bold tracking-tight text-caramel dark:text-[#efc492]">
+                                                    {formatIngredientQty(
+                                                        ingredientsNeeded.brieTotal,
+                                                    )}
+                                                </span>
+                                                <span className="text-xs font-medium text-muted-foreground">
+                                                    {ingredientsNeeded.brieTotal ===
+                                                    1
+                                                        ? "wheel"
+                                                        : "wheels"}
+                                                </span>
+                                            </div>
+                                            {ingredientsNeeded.brieTotal % 1 !==
+                                                0 && (
+                                                <div className="text-[11px] font-medium text-muted-foreground">
+                                                    Prep{" "}
+                                                    {
+                                                        ingredientsNeeded.brieWhole
+                                                    }{" "}
+                                                    whole
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2 text-xs">
+                                        <span className="text-muted-foreground">
+                                            Remaining (uncompleted)
+                                        </span>
+                                        <Badge
+                                            variant="secondary"
+                                            className={
+                                                ingredientsNeeded.brieRemaining ===
+                                                0
+                                                    ? "bg-roast text-ivory"
+                                                    : "bg-caramel/15 text-[#6e3e14] dark:text-[#efc492]"
+                                            }
+                                        >
+                                            {ingredientsNeeded.brieRemaining ===
+                                            0
+                                                ? "All done"
+                                                : `${formatIngredientQty(ingredientsNeeded.brieRemaining)} left`}
+                                        </Badge>
+                                    </div>
+
+                                    {ingredientsNeeded.brieBreakdown.length >
+                                    0 ? (
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {ingredientsNeeded.brieBreakdown.map(
+                                                (b) => (
+                                                    <span
+                                                        key={b.productId}
+                                                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2D5BA] bg-cream/60 px-2 py-1 text-[11px] text-espresso"
+                                                        title={`${b.qty} × ${formatIngredientQty(b.perUnit)} per unit`}
+                                                    >
+                                                        <span className="font-semibold">
+                                                            {b.qty}&times;
+                                                        </span>
+                                                        <span className="max-w-[140px] truncate">
+                                                            {b.productName}
+                                                        </span>
+                                                        <span className="font-bold text-caramel">
+                                                            =
+                                                            {formatIngredientQty(
+                                                                b.amount,
+                                                            )}
+                                                        </span>
+                                                    </span>
+                                                ),
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <p className="text-xs text-muted-foreground">
+                                            No Brie required for today&apos;s
+                                            orders.
+                                        </p>
+                                    )}
+                                </div>
+                            </Card>
+
+                            {/* Flower Salami Card */}
+                            <Card className="overflow-hidden border-t-4 border-t-cinnamon bg-card shadow-sm">
+                                <div className="p-4 space-y-3">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cinnamon/15 text-cinnamon">
+                                                <Flower2 className="h-4.5 w-4.5" />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-sm font-semibold text-espresso">
+                                                    Flower Salami
+                                                </h3>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    Moyenne 1 &bull; Grande 1
+                                                    &bull; Platter 1
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="text-right">
+                                            <div className="flex items-baseline justify-end gap-1.5">
+                                                <span className="text-2xl font-bold tracking-tight text-cinnamon dark:text-[#e6bf9f]">
+                                                    {formatIngredientQty(
+                                                        ingredientsNeeded.flowerTotal,
+                                                    )}
+                                                </span>
+                                                <span className="text-xs font-medium text-muted-foreground">
+                                                    {ingredientsNeeded.flowerTotal ===
+                                                    1
+                                                        ? "flower"
+                                                        : "flowers"}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2 text-xs">
+                                        <span className="text-muted-foreground">
+                                            Remaining (uncompleted)
+                                        </span>
+                                        <Badge
+                                            variant="secondary"
+                                            className={
+                                                ingredientsNeeded.flowerRemaining ===
+                                                0
+                                                    ? "bg-roast text-ivory"
+                                                    : "bg-cinnamon/15 text-[#5a2f1a] dark:text-[#e6bf9f]"
+                                            }
+                                        >
+                                            {ingredientsNeeded.flowerRemaining ===
+                                            0
+                                                ? "All done"
+                                                : `${formatIngredientQty(ingredientsNeeded.flowerRemaining)} left`}
+                                        </Badge>
+                                    </div>
+
+                                    {ingredientsNeeded.flowerBreakdown.length >
+                                    0 ? (
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {ingredientsNeeded.flowerBreakdown.map(
+                                                (f) => (
+                                                    <span
+                                                        key={f.productId}
+                                                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2D5BA] bg-cream/60 px-2 py-1 text-[11px] text-espresso"
+                                                        title={`${f.qty} × ${formatIngredientQty(f.perUnit)} per unit`}
+                                                    >
+                                                        <span className="font-semibold">
+                                                            {f.qty}&times;
+                                                        </span>
+                                                        <span className="max-w-[140px] truncate">
+                                                            {f.productName}
+                                                        </span>
+                                                        <span className="font-bold text-cinnamon">
+                                                            =
+                                                            {formatIngredientQty(
+                                                                f.amount,
+                                                            )}
+                                                        </span>
+                                                    </span>
+                                                ),
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <p className="text-xs text-muted-foreground">
+                                            No Flower Salami required for
+                                            today&apos;s orders.
+                                        </p>
+                                    )}
+                                </div>
+                            </Card>
+                        </div>
+
+                        {ingredientsNeeded.unmatchedProducts.length > 0 && (
+                            <p className="px-1 text-[11px] text-muted-foreground">
+                                Not included in ingredient rules:{" "}
+                                <span className="font-medium text-foreground">
+                                    {ingredientsNeeded.unmatchedProducts.join(
+                                        ", ",
+                                    )}
+                                </span>
+                            </p>
+                        )}
+                    </section>
+                )}
 
                 {/* Production & Ready Stock Section */}
                 {productCounts.length > 0 && (
