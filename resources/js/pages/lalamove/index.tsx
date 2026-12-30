@@ -22,11 +22,16 @@ import {
     ArrowUp,
     ArrowUpDown,
     CalendarIcon,
+    ChevronDown,
     ChevronLeft,
     ChevronRight,
+    ChevronsDownUp,
+    ChevronsUpDown,
     Clock,
+    ClockAlert,
     ExternalLink,
     Flower2,
+    Layers,
     MapPin,
     Minus,
     Package,
@@ -103,6 +108,7 @@ const statusMap: Record<string, { label: string; className: string }> = {
 type StatusFilter =
     | "active"
     | "all"
+    | "overdue"
     | "urgent"
     | "pending"
     | "in-progress"
@@ -110,6 +116,123 @@ type StatusFilter =
     | "completed";
 
 type SortOrder = "priority" | "created_asc" | "created_desc";
+
+type CustomerGroup = {
+    key: string;
+    customer: OrderItemTypes["transaction"]["customer"];
+    items: OrderItemTypes[];
+    totalBoxes: number;
+    hasUrgent: boolean;
+    hasOverdue: boolean;
+    uniqueTimes: string[];
+};
+
+type TimeSlotGroup = {
+    timeLabel: string;
+    minutes: number;
+    items: OrderItemTypes[];
+    customerGroups: CustomerGroup[];
+    orderCount: number;
+    totalBoxes: number;
+    completedCount: number;
+    urgentCount: number;
+    overdueCount: number;
+    productSummary: { name: string; qty: number }[];
+};
+
+function parseTimeToMinutes(timeStr: string | null | undefined): number {
+    if (!timeStr) return 24 * 60 + 1;
+    const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (!match) return 24 * 60 + 1;
+
+    let hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    const meridian = match[3].toUpperCase();
+
+    if (meridian === "PM" && hours < 12) hours += 12;
+    if (meridian === "AM" && hours === 12) hours = 0;
+
+    return hours * 60 + minutes;
+}
+
+function getOrderDueDate(item: OrderItemTypes, fallbackDate: string): Date | null {
+    const dateMatch = (item.delivery_date || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const fallbackMatch = fallbackDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const parts = dateMatch ?? fallbackMatch;
+    if (!parts) return null;
+
+    const year = Number(parts[1]);
+    const month = Number(parts[2]) - 1;
+    const day = Number(parts[3]);
+
+    const minutesFromMidnight = parseTimeToMinutes(item.delivery_time);
+    if (minutesFromMidnight > 24 * 60) {
+        return new Date(year, month, day, 23, 59, 59, 999);
+    }
+
+    const hours = Math.floor(minutesFromMidnight / 60);
+    const minutes = minutesFromMidnight % 60;
+    return new Date(year, month, day, hours, minutes, 0, 0);
+}
+
+function formatOverdueDuration(minutesLate: number): string {
+    if (minutesLate < 60) return `${minutesLate}m`;
+    const hours = Math.floor(minutesLate / 60);
+    const mins = minutesLate % 60;
+    if (hours < 24) {
+        return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+    }
+    const days = Math.floor(hours / 24);
+    const remHours = hours % 24;
+    return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`;
+}
+
+function buildCustomerGroups(
+    items: OrderItemTypes[],
+    overdueByItemId: Record<number, number | null>,
+): CustomerGroup[] {
+    const groups: CustomerGroup[] = [];
+    const groupMap = new Map<string, CustomerGroup>();
+
+    for (const item of items) {
+        const customer = item.transaction?.customer;
+        const key = customer?.id
+            ? `customer-${customer.id}`
+            : customer
+              ? `name-${(customer.username || "").trim().toLowerCase()}|${(customer.name || "").trim().toLowerCase()}|${(customer.phone || "").trim()}`
+              : `item-${item.id}`;
+
+        let group = groupMap.get(key);
+        if (!group) {
+            group = {
+                key,
+                customer,
+                items: [],
+                totalBoxes: 0,
+                hasUrgent: false,
+                hasOverdue: false,
+                uniqueTimes: [],
+            };
+            groupMap.set(key, group);
+            groups.push(group);
+        }
+
+        group.items.push(item);
+        group.totalBoxes += Number(item.quantity || 0);
+        if (item.is_urgent && item.status !== "completed") {
+            group.hasUrgent = true;
+        }
+        if ((overdueByItemId[item.id] ?? null) !== null) {
+            group.hasOverdue = true;
+        }
+        const time = item.delivery_time?.trim();
+        if (time && !group.uniqueTimes.includes(time)) {
+            group.uniqueTimes.push(time);
+        }
+    }
+
+    return groups;
+}
 
 function shiftDate(dateStr: string, days: number): string {
     const d = new Date(`${dateStr}T00:00:00`);
@@ -173,9 +296,17 @@ const LalamovePage: React.FC<Props> = ({
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
     const [sortOrder, setSortOrder] = useState<SortOrder>("priority");
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
+    const [groupByTime, setGroupByTime] = useState(true);
+    const [collapsedTimes, setCollapsedTimes] = useState<Record<string, boolean>>({});
+    const [now, setNow] = useState<number>(() => Date.now());
     const [showFloatingStock, setShowFloatingStock] = useState(false);
     const [floatingStockMinimized, setFloatingStockMinimized] = useState(false);
     const stockSectionRef = useRef<HTMLElement | null>(null);
+
+    useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), 60_000);
+        return () => clearInterval(timer);
+    }, []);
 
     useEffect(() => {
         const el = stockSectionRef.current;
@@ -212,6 +343,7 @@ const LalamovePage: React.FC<Props> = ({
     useEffect(() => {
         setSelectedDate(date.slice(0, 10));
         setSelectedTime(null);
+        setCollapsedTimes({});
     }, [date]);
 
     useEffect(() => {
@@ -297,6 +429,24 @@ const LalamovePage: React.FC<Props> = ({
         );
     };
 
+    const overdueByItemId = useMemo(() => {
+        const map: Record<number, number | null> = {};
+        for (const item of orders.data) {
+            if (item.status === "completed") {
+                map[item.id] = null;
+                continue;
+            }
+            const due = getOrderDueDate(item, selectedDate);
+            if (!due || now <= due.getTime()) {
+                map[item.id] = null;
+                continue;
+            }
+            const minsLate = Math.max(1, Math.floor((now - due.getTime()) / 60_000));
+            map[item.id] = minsLate;
+        }
+        return map;
+    }, [orders.data, selectedDate, now]);
+
     const totals = useMemo(() => {
         const totalBoxes = productCounts.reduce(
             (sum, p) => sum + Number(p.total_quantity || 0),
@@ -309,12 +459,21 @@ const LalamovePage: React.FC<Props> = ({
         const urgentPending = orders.data.filter(
             (o) => o.is_urgent && o.status !== "completed",
         ).length;
+        const overdueCount = orders.data.filter(
+            (o) => (overdueByItemId[o.id] ?? null) !== null,
+        ).length;
         const completedCount = orders.data.filter(
             (o) => o.status === "completed",
         ).length;
 
-        return { totalBoxes, completedBoxes, urgentPending, completedCount };
-    }, [productCounts, orders.data]);
+        return {
+            totalBoxes,
+            completedBoxes,
+            urgentPending,
+            overdueCount,
+            completedCount,
+        };
+    }, [productCounts, orders.data, overdueByItemId]);
 
     const filteredOrders = useMemo(() => {
         const filtered = orders.data.filter((o) => {
@@ -323,6 +482,9 @@ const LalamovePage: React.FC<Props> = ({
             }
             if (statusFilter === "active") return o.status !== "completed";
             if (statusFilter === "all") return true;
+            if (statusFilter === "overdue") {
+                return (overdueByItemId[o.id] ?? null) !== null;
+            }
             if (statusFilter === "urgent") {
                 return o.is_urgent && o.status !== "completed";
             }
@@ -340,61 +502,105 @@ const LalamovePage: React.FC<Props> = ({
             if (timeA !== timeB) return (timeA - timeB) * direction;
             return (a.id - b.id) * direction;
         });
-    }, [orders.data, statusFilter, selectedTime, sortOrder]);
+    }, [orders.data, statusFilter, selectedTime, sortOrder, overdueByItemId]);
 
-    const groupedOrders = useMemo(() => {
-        type CustomerGroup = {
-            key: string;
-            customer: OrderItemTypes["transaction"]["customer"];
-            items: OrderItemTypes[];
-            totalBoxes: number;
-            hasUrgent: boolean;
-            uniqueTimes: string[];
-        };
+    const isTimeGroupingActive = groupByTime && sortOrder === "priority";
 
-        const groups: CustomerGroup[] = [];
-        const groupMap = new Map<string, CustomerGroup>();
+    const groupedOrders = useMemo(
+        () => buildCustomerGroups(filteredOrders, overdueByItemId),
+        [filteredOrders, overdueByItemId],
+    );
 
+    const timeSlotGroups = useMemo<TimeSlotGroup[]>(() => {
+        if (!isTimeGroupingActive) return [];
+
+        const map = new Map<string, OrderItemTypes[]>();
         for (const item of filteredOrders) {
-            const customer = item.transaction?.customer;
-            const key = customer?.id
-                ? `customer-${customer.id}`
-                : customer
-                  ? `name-${(customer.username || "").trim().toLowerCase()}|${(customer.name || "").trim().toLowerCase()}|${(customer.phone || "").trim()}`
-                  : `item-${item.id}`;
-
-            let group = groupMap.get(key);
-            if (!group) {
-                group = {
-                    key,
-                    customer,
-                    items: [],
-                    totalBoxes: 0,
-                    hasUrgent: false,
-                    uniqueTimes: [],
-                };
-                groupMap.set(key, group);
-                groups.push(group);
-            }
-
-            group.items.push(item);
-            group.totalBoxes += Number(item.quantity || 0);
-            if (item.is_urgent && item.status !== "completed") {
-                group.hasUrgent = true;
-            }
-            const time = item.delivery_time?.trim();
-            if (time && !group.uniqueTimes.includes(time)) {
-                group.uniqueTimes.push(time);
+            const label = item.delivery_time?.trim() || "No time";
+            const list = map.get(label);
+            if (list) {
+                list.push(item);
+            } else {
+                map.set(label, [item]);
             }
         }
 
-        return groups;
-    }, [filteredOrders]);
+        return Array.from(map.entries())
+            .map(([timeLabel, items]) => {
+                const productMap = new Map<string, number>();
+                let totalBoxes = 0;
+                let completedCount = 0;
+                let urgentCount = 0;
+                let overdueCount = 0;
 
-    const multiOrderCustomerCount = useMemo(
-        () => groupedOrders.filter((g) => g.items.length > 1).length,
-        [groupedOrders],
-    );
+                for (const item of items) {
+                    const qty = Number(item.quantity || 0);
+                    totalBoxes += qty;
+                    if (item.status === "completed") completedCount += 1;
+                    if (item.is_urgent && item.status !== "completed") {
+                        urgentCount += 1;
+                    }
+                    if ((overdueByItemId[item.id] ?? null) !== null) {
+                        overdueCount += 1;
+                    }
+                    const name = item.product_name || "Unknown";
+                    productMap.set(name, (productMap.get(name) ?? 0) + qty);
+                }
+
+                return {
+                    timeLabel,
+                    minutes: parseTimeToMinutes(timeLabel),
+                    items,
+                    customerGroups: buildCustomerGroups(items, overdueByItemId),
+                    orderCount: items.length,
+                    totalBoxes,
+                    completedCount,
+                    urgentCount,
+                    overdueCount,
+                    productSummary: Array.from(productMap.entries())
+                        .map(([name, qty]) => ({ name, qty }))
+                        .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name)),
+                };
+            })
+            .sort(
+                (a, b) =>
+                    a.minutes - b.minutes || a.timeLabel.localeCompare(b.timeLabel),
+            );
+    }, [filteredOrders, isTimeGroupingActive, overdueByItemId]);
+
+    const allSlotsCollapsed =
+        timeSlotGroups.length > 0 &&
+        timeSlotGroups.every((slot) => collapsedTimes[slot.timeLabel]);
+
+    const toggleTimeSlotCollapse = (timeLabel: string) => {
+        setCollapsedTimes((prev) => ({
+            ...prev,
+            [timeLabel]: !prev[timeLabel],
+        }));
+    };
+
+    const toggleAllTimeSlots = () => {
+        if (allSlotsCollapsed) {
+            setCollapsedTimes({});
+        } else {
+            const next: Record<string, boolean> = {};
+            timeSlotGroups.forEach((slot) => {
+                next[slot.timeLabel] = true;
+            });
+            setCollapsedTimes(next);
+        }
+    };
+
+    const multiOrderCustomerCount = useMemo(() => {
+        if (isTimeGroupingActive) {
+            return timeSlotGroups.reduce(
+                (sum, slot) =>
+                    sum + slot.customerGroups.filter((g) => g.items.length > 1).length,
+                0,
+            );
+        }
+        return groupedOrders.filter((g) => g.items.length > 1).length;
+    }, [isTimeGroupingActive, timeSlotGroups, groupedOrders]);
 
     const ingredientsNeeded = useMemo(() => {
         let brieTotal = 0;
@@ -492,10 +698,24 @@ const LalamovePage: React.FC<Props> = ({
                 {/* Page Header & KPI Strip */}
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 rounded-2xl border bg-card p-5 shadow-sm">
                     <div className="space-y-1">
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2.5">
                             <h1 className="text-xl font-bold tracking-tight">
                                 Daily Orders &amp; Fulfillment
                             </h1>
+                            {totals.overdueCount > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSelectedTime(null);
+                                        setStatusFilter("overdue");
+                                    }}
+                                    className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-semibold text-white transition hover:bg-red-700"
+                                    title="Show overdue orders"
+                                >
+                                    <ClockAlert className="h-3.5 w-3.5" />
+                                    {totals.overdueCount} Overdue
+                                </button>
+                            )}
                             {totals.urgentPending > 0 && (
                                 <Badge className="bg-mahogany text-ivory hover:bg-mahogany">
                                     {totals.urgentPending} Urgent
@@ -1141,6 +1361,7 @@ const LalamovePage: React.FC<Props> = ({
                                 [
                                     { key: "active", label: "On Process" },
                                     { key: "all", label: "All" },
+                                    { key: "overdue", label: "Overdue" },
                                     { key: "urgent", label: "Urgent" },
                                     { key: "pending", label: "Not Started" },
                                     { key: "in-progress", label: "Preparing" },
@@ -1154,15 +1375,37 @@ const LalamovePage: React.FC<Props> = ({
                                     size="sm"
                                     variant={
                                         statusFilter === tab.key
-                                            ? tab.key === "urgent"
+                                            ? tab.key === "urgent" ||
+                                              tab.key === "overdue"
                                                 ? "destructive"
                                                 : "default"
                                             : "outline"
                                     }
-                                    className="h-7 rounded-full px-3 text-xs"
+                                    className={`h-7 rounded-full px-3 text-xs ${
+                                        tab.key === "overdue" &&
+                                        statusFilter !== "overdue" &&
+                                        totals.overdueCount > 0
+                                            ? "border-red-500/50 text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
+                                            : ""
+                                    }`}
                                     onClick={() => setStatusFilter(tab.key)}
                                 >
+                                    {tab.key === "overdue" && (
+                                        <ClockAlert className="mr-1 h-3 w-3" />
+                                    )}
                                     {tab.label}
+                                    {tab.key === "overdue" &&
+                                        totals.overdueCount > 0 && (
+                                            <span
+                                                className={`ml-1.5 rounded-full px-1.5 text-[10px] ${
+                                                    statusFilter === "overdue"
+                                                        ? "bg-white/25"
+                                                        : "bg-red-600 text-white"
+                                                }`}
+                                            >
+                                                {totals.overdueCount}
+                                            </span>
+                                        )}
                                     {tab.key === "urgent" &&
                                         totals.urgentPending > 0 && (
                                             <span className="ml-1.5 rounded-full bg-white/20 px-1.5 text-[10px]">
@@ -1190,28 +1433,78 @@ const LalamovePage: React.FC<Props> = ({
                             )}
                             </div>
 
-                            <div className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 h-7">
-                                <ArrowUpDown className="h-3 w-3 shrink-0 text-muted-foreground" />
-                                <select
-                                    value={sortOrder}
-                                    onChange={(e) =>
-                                        setSortOrder(
-                                            e.target.value as SortOrder,
-                                        )
-                                    }
-                                    aria-label="Sort orders"
-                                    className="bg-transparent text-xs font-medium text-foreground outline-none cursor-pointer pr-1"
-                                >
-                                    <option value="priority">
-                                        Sort: Priority &amp; Time
-                                    </option>
-                                    <option value="created_asc">
-                                        Sort: Created (Newest at bottom)
-                                    </option>
-                                    <option value="created_desc">
-                                        Sort: Created (Newest first)
-                                    </option>
-                                </select>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {sortOrder === "priority" && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={groupByTime ? "secondary" : "outline"}
+                                        className="h-7 gap-1.5 rounded-full px-3 text-xs"
+                                        onClick={() =>
+                                            setGroupByTime((prev) => !prev)
+                                        }
+                                        title={
+                                            groupByTime
+                                                ? "Switch to flat table"
+                                                : "Separate orders by delivery time"
+                                        }
+                                    >
+                                        <Layers className="h-3 w-3" />
+                                        {groupByTime ? "By Time" : "Flat"}
+                                    </Button>
+                                )}
+
+                                {isTimeGroupingActive &&
+                                    timeSlotGroups.length > 1 && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 gap-1 rounded-full px-2.5 text-xs"
+                                            onClick={toggleAllTimeSlots}
+                                            title={
+                                                allSlotsCollapsed
+                                                    ? "Expand all time slots"
+                                                    : "Collapse all time slots"
+                                            }
+                                        >
+                                            {allSlotsCollapsed ? (
+                                                <>
+                                                    <ChevronsUpDown className="h-3 w-3" />
+                                                    Expand All
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <ChevronsDownUp className="h-3 w-3" />
+                                                    Collapse All
+                                                </>
+                                            )}
+                                        </Button>
+                                    )}
+
+                                <div className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 h-7">
+                                    <ArrowUpDown className="h-3 w-3 shrink-0 text-muted-foreground" />
+                                    <select
+                                        value={sortOrder}
+                                        onChange={(e) =>
+                                            setSortOrder(
+                                                e.target.value as SortOrder,
+                                            )
+                                        }
+                                        aria-label="Sort orders"
+                                        className="bg-transparent text-xs font-medium text-foreground outline-none cursor-pointer pr-1"
+                                    >
+                                        <option value="priority">
+                                            Sort: Priority &amp; Time
+                                        </option>
+                                        <option value="created_asc">
+                                            Sort: Created (Newest at bottom)
+                                        </option>
+                                        <option value="created_desc">
+                                            Sort: Created (Newest first)
+                                        </option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
                     </CardHeader>
@@ -1308,18 +1601,182 @@ const LalamovePage: React.FC<Props> = ({
                                         </TableCell>
                                     </TableRow>
                                 ) : (
-                                    groupedOrders.map((group) => {
+                                    (isTimeGroupingActive
+                                        ? timeSlotGroups
+                                        : [
+                                              {
+                                                  timeLabel: "__flat__",
+                                                  minutes: 0,
+                                                  items: filteredOrders,
+                                                  customerGroups: groupedOrders,
+                                                  orderCount: filteredOrders.length,
+                                                  totalBoxes: 0,
+                                                  completedCount: 0,
+                                                  urgentCount: 0,
+                                                  overdueCount: 0,
+                                                  productSummary: [],
+                                              } satisfies TimeSlotGroup,
+                                          ]
+                                    ).map((slot) => {
+                                        const isSlotHeader =
+                                            isTimeGroupingActive;
+                                        const isCollapsed =
+                                            isSlotHeader &&
+                                            Boolean(
+                                                collapsedTimes[slot.timeLabel],
+                                            );
+                                        const isSlotAllDone =
+                                            isSlotHeader &&
+                                            slot.orderCount > 0 &&
+                                            slot.completedCount ===
+                                                slot.orderCount;
+
+                                        return (
+                                            <React.Fragment
+                                                key={
+                                                    isSlotHeader
+                                                        ? `slot-${slot.timeLabel}`
+                                                        : "slot-flat"
+                                                }
+                                            >
+                                                {isSlotHeader && (
+                                                    <TableRow
+                                                        onClick={() =>
+                                                            toggleTimeSlotCollapse(
+                                                                slot.timeLabel,
+                                                            )
+                                                        }
+                                                        className={`cursor-pointer border-t-2 transition-colors ${
+                                                            slot.overdueCount > 0
+                                                                ? "border-l-4 border-l-red-600 bg-red-500/10 hover:bg-red-500/15"
+                                                                : slot.urgentCount >
+                                                                    0
+                                                                  ? "border-l-4 border-l-mahogany bg-mahogany/10 hover:bg-mahogany/15"
+                                                                  : isSlotAllDone
+                                                                    ? "border-l-4 border-l-espresso/50 bg-muted/40 hover:bg-muted/60"
+                                                                    : "border-l-4 border-l-caramel bg-oat/55 hover:bg-oat/80 dark:bg-[#2c211b] dark:hover:bg-[#362821]"
+                                                        }`}
+                                                    >
+                                                        <TableCell
+                                                            colSpan={7}
+                                                            className="py-2.5"
+                                                        >
+                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                <div className="flex flex-wrap items-center gap-2">
+                                                                    {isCollapsed ? (
+                                                                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                                                    ) : (
+                                                                        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                                                    )}
+                                                                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
+                                                                        {slot.overdueCount >
+                                                                        0 ? (
+                                                                            <ClockAlert className="h-4 w-4 text-red-600 dark:text-red-400" />
+                                                                        ) : (
+                                                                            <Clock className="h-4 w-4 text-[#7c4421] dark:text-[#e6cfbc]" />
+                                                                        )}
+                                                                        {
+                                                                            slot.timeLabel
+                                                                        }
+                                                                    </span>
+                                                                    <Badge variant="secondary">
+                                                                        {
+                                                                            slot.orderCount
+                                                                        }{" "}
+                                                                        {slot.orderCount ===
+                                                                        1
+                                                                            ? "order"
+                                                                            : "orders"}
+                                                                    </Badge>
+                                                                    <Badge variant="outline">
+                                                                        {
+                                                                            slot.totalBoxes
+                                                                        }{" "}
+                                                                        {slot.totalBoxes ===
+                                                                        1
+                                                                            ? "box"
+                                                                            : "boxes"}
+                                                                    </Badge>
+                                                                    {slot.overdueCount >
+                                                                        0 && (
+                                                                        <Badge className="gap-1 bg-red-600 text-white hover:bg-red-600">
+                                                                            <ClockAlert className="h-3 w-3" />
+                                                                            {
+                                                                                slot.overdueCount
+                                                                            }{" "}
+                                                                            overdue
+                                                                        </Badge>
+                                                                    )}
+                                                                    {slot.urgentCount >
+                                                                        0 && (
+                                                                        <Badge className="bg-mahogany text-ivory hover:bg-mahogany">
+                                                                            {
+                                                                                slot.urgentCount
+                                                                            }{" "}
+                                                                            urgent
+                                                                        </Badge>
+                                                                    )}
+                                                                    {slot.completedCount >
+                                                                        0 && (
+                                                                        <Badge
+                                                                            variant="outline"
+                                                                            className="border-espresso/30 bg-[#e6d8cc]/60 text-espresso dark:border-walnut/50 dark:bg-roast/40 dark:text-[#e3cfc0]"
+                                                                        >
+                                                                            {
+                                                                                slot.completedCount
+                                                                            }
+                                                                            /
+                                                                            {
+                                                                                slot.orderCount
+                                                                            }{" "}
+                                                                            done
+                                                                        </Badge>
+                                                                    )}
+                                                                </div>
+
+                                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                                    {slot.productSummary.map(
+                                                                        (p) => (
+                                                                            <span
+                                                                                key={
+                                                                                    p.name
+                                                                                }
+                                                                                className="rounded-md border bg-background/80 px-2 py-0.5 text-[11px] font-medium text-foreground"
+                                                                            >
+                                                                                {
+                                                                                    p.qty
+                                                                                }
+                                                                                &times;{" "}
+                                                                                {
+                                                                                    p.name
+                                                                                }
+                                                                            </span>
+                                                                        ),
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )}
+
+                                                {!isCollapsed &&
+                                                    slot.customerGroups.map(
+                                                        (group) => {
                                         const isMultiOrder =
                                             group.items.length > 1;
 
                                         return (
-                                            <React.Fragment key={group.key}>
+                                            <React.Fragment
+                                                key={`${slot.timeLabel}-${group.key}`}
+                                            >
                                                 {isMultiOrder && (
                                                     <TableRow
                                                         className={
-                                                            group.hasUrgent
-                                                                ? "border-l-4 border-l-mahogany bg-mahogany/10 hover:bg-mahogany/10"
-                                                                : "border-l-4 border-l-walnut bg-walnut/10 hover:bg-walnut/10"
+                                                            group.hasOverdue
+                                                                ? "border-l-4 border-l-red-600 bg-red-500/[0.06] hover:bg-red-500/[0.10]"
+                                                                : group.hasUrgent
+                                                                  ? "border-l-4 border-l-mahogany bg-mahogany/10 hover:bg-mahogany/10"
+                                                                  : "border-l-4 border-l-walnut bg-walnut/10 hover:bg-walnut/10"
                                                         }
                                                     >
                                                         <TableCell
@@ -1351,6 +1808,12 @@ const LalamovePage: React.FC<Props> = ({
                                                                             ? "box"
                                                                             : "boxes"}
                                                                     </Badge>
+                                                                    {group.hasOverdue && (
+                                                                        <Badge className="gap-1 bg-red-600 text-white hover:bg-red-600">
+                                                                            <ClockAlert className="h-3 w-3" />
+                                                                            Overdue
+                                                                        </Badge>
+                                                                    )}
                                                                     {group.hasUrgent && (
                                                                         <Badge className="bg-mahogany text-ivory hover:bg-mahogany">
                                                                             Urgent
@@ -1379,6 +1842,19 @@ const LalamovePage: React.FC<Props> = ({
                                                             item.is_urgent &&
                                                             item.status !==
                                                                 "completed";
+                                                        const overdueMinutes =
+                                                            overdueByItemId[
+                                                                item.id
+                                                            ] ?? null;
+                                                        const isOverdue =
+                                                            overdueMinutes !==
+                                                            null;
+                                                        const overdueLabel =
+                                                            isOverdue
+                                                                ? formatOverdueDuration(
+                                                                      overdueMinutes,
+                                                                  )
+                                                                : null;
                                                         const productAvailableStock =
                                                             availableStockByProduct[
                                                                 item.product_id
@@ -1401,11 +1877,13 @@ const LalamovePage: React.FC<Props> = ({
                                                                     `${group.key}-${index}`
                                                                 }
                                                                 className={
-                                                                    isUrgentActive
-                                                                        ? "border-l-4 border-l-mahogany bg-mahogany/10 hover:bg-mahogany/15"
-                                                                        : isMultiOrder
-                                                                          ? "border-l-4 border-l-walnut/50 bg-walnut/[0.04] hover:bg-walnut/[0.08]"
-                                                                          : "hover:bg-muted/30"
+                                                                    isOverdue
+                                                                        ? "border-l-4 border-l-red-600 bg-red-500/[0.06] hover:bg-red-500/[0.11]"
+                                                                        : isUrgentActive
+                                                                          ? "border-l-4 border-l-mahogany bg-mahogany/10 hover:bg-mahogany/15"
+                                                                          : isMultiOrder
+                                                                            ? "border-l-4 border-l-walnut/50 bg-walnut/[0.04] hover:bg-walnut/[0.08]"
+                                                                            : "hover:bg-muted/30"
                                                                 }
                                                             >
                                                                 {/* Order & Type */}
@@ -1417,6 +1895,15 @@ const LalamovePage: React.FC<Props> = ({
                                                                                     item.booking_type
                                                                                 }
                                                                             />
+                                                                            {isOverdue && (
+                                                                                <Badge
+                                                                                    className="gap-1 bg-red-600 text-white hover:bg-red-600"
+                                                                                    title={`Past delivery time by ${overdueLabel}`}
+                                                                                >
+                                                                                    <ClockAlert className="h-3 w-3" />
+                                                                                    OVERDUE
+                                                                                </Badge>
+                                                                            )}
                                                                             {isUrgentActive && (
                                                                                 <Badge className="bg-mahogany text-ivory hover:bg-mahogany">
                                                                                     URGENT
@@ -1534,14 +2021,38 @@ const LalamovePage: React.FC<Props> = ({
                                                                 {/* Schedule & Address */}
                                                                 <TableCell className="align-top">
                                                                     <div className="flex flex-col gap-1">
-                                                                        <div className="flex items-center gap-1.5 text-sm font-medium">
-                                                                            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                                                                        <div
+                                                                            className={`flex items-center gap-1.5 text-sm font-medium ${
+                                                                                isOverdue
+                                                                                    ? "text-red-600 dark:text-red-400"
+                                                                                    : ""
+                                                                            }`}
+                                                                        >
+                                                                            {isOverdue ? (
+                                                                                <ClockAlert
+                                                                                    className="h-3.5 w-3.5 shrink-0"
+                                                                                    aria-label={`Overdue by ${overdueLabel}`}
+                                                                                />
+                                                                            ) : (
+                                                                                <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                                                            )}
                                                                             <span>
                                                                                 {
                                                                                     item.delivery_time
                                                                                 }
                                                                             </span>
                                                                         </div>
+                                                                        {isOverdue && (
+                                                                            <span
+                                                                                className="text-[11px] font-semibold text-red-600 dark:text-red-400"
+                                                                                title={`Delivery time (${item.delivery_time}) has passed`}
+                                                                            >
+                                                                                Late by{" "}
+                                                                                {
+                                                                                    overdueLabel
+                                                                                }
+                                                                            </span>
+                                                                        )}
                                                                         {item.delivery_address && (
                                                                             <div className="flex max-w-[220px] items-start gap-1.5 text-xs text-muted-foreground whitespace-normal break-words">
                                                                                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -1730,6 +2241,9 @@ const LalamovePage: React.FC<Props> = ({
                                                         );
                                                     },
                                                 )}
+                                            </React.Fragment>
+                                        );
+                                    })}
                                             </React.Fragment>
                                         );
                                     })
